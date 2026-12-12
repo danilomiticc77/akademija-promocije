@@ -1,0 +1,267 @@
+const bcrypt = require('bcrypt');
+const { getDatabase } = require('../db/database');
+
+const SALT_ROUNDS = 10;
+const ALLOWED_ROLES = ['admin', 'professor', 'student'];
+const ALLOWED_STATUSES = ['active', 'inactive', 'blocked'];
+
+// Kolone koje smemo da vratimo ka ostatku aplikacije (bez password_hash)
+const SAFE_USER_COLUMNS = `
+    id, first_name, last_name, username, email, phone,
+    role, status, study_program, department, created_at
+`;
+
+/**
+ * Servis za rad sa korisnicima u SQLite bazi podataka.
+ * Svi SQL upiti su parametrizovani radi zaštite od SQL injection napada.
+ */
+class UserService {
+    constructor(db = getDatabase()) {
+        this.db = db;
+    }
+
+    /**
+     * Pomoćna metoda koja broji aktivne administratore u sistemu.
+     */
+    _countActiveAdmins() {
+        const row = this.db
+            .prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND status = 'active'")
+            .get();
+        return row.cnt;
+    }
+
+    /**
+     * Pomoćna metoda za čitanje jedinstvenih grešaka iz baze ili proveru duplikata.
+     */
+    _ensureUniqueUsernameAndEmail(username, email, excludeUserId = null) {
+        const existingUsername = this.db
+            .prepare('SELECT id FROM users WHERE username = ?')
+            .get(username);
+        if (existingUsername && existingUsername.id !== excludeUserId) {
+            throw new Error('Korisničko ime je već zauzeto.');
+        }
+
+        const existingEmail = this.db
+            .prepare('SELECT id FROM users WHERE email = ?')
+            .get(email);
+        if (existingEmail && existingEmail.id !== excludeUserId) {
+            throw new Error('Email adresa je već u upotrebi.');
+        }
+    }
+
+    /**
+     * Pronalazi korisnika po ID-u (bez lozinke).
+     */
+    findById(id) {
+        return this.db
+            .prepare(`SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ?`)
+            .get(Number(id)) || null;
+    }
+
+    /**
+     * Pronalazi korisnika po korisničkom imenu (bez lozinke).
+     */
+    findByUsername(username) {
+        const cleanUsername = String(username || '').trim();
+        return this.db
+            .prepare(`SELECT ${SAFE_USER_COLUMNS} FROM users WHERE username = ?`)
+            .get(cleanUsername) || null;
+    }
+
+    /**
+     * Pronalazi korisnika po korisničkom imenu uključujući password_hash (za prijavu).
+     */
+    findAuthByUsername(username) {
+        const cleanUsername = String(username || '').trim();
+        return this.db
+            .prepare('SELECT * FROM users WHERE username = ?')
+            .get(cleanUsername) || null;
+    }
+
+    /**
+     * Proverava da li uneta obična lozinka odgovara sačuvanom bcrypt hešu.
+     */
+    verifyPassword(plainPassword, passwordHash) {
+        if (!plainPassword || !passwordHash) {
+            return false;
+        }
+        return bcrypt.compareSync(String(plainPassword), passwordHash);
+    }
+
+    /**
+     * Vraća listu korisnika uz opciono filtriranje po ulozi, statusu ili pretrazi.
+     */
+    listUsers(filters = {}) {
+        const conditions = [];
+        const params = [];
+
+        if (filters.role && ALLOWED_ROLES.includes(filters.role)) {
+            conditions.push('role = ?');
+            params.push(filters.role);
+        }
+
+        if (filters.status && ALLOWED_STATUSES.includes(filters.status)) {
+            conditions.push('status = ?');
+            params.push(filters.status);
+        }
+
+        if (filters.search && String(filters.search).trim() !== '') {
+            const term = `%${String(filters.search).trim()}%`;
+            conditions.push('(first_name LIKE ? OR last_name LIKE ? OR username LIKE ? OR email LIKE ?)');
+            params.push(term, term, term, term);
+        }
+
+        const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+        const sql = `SELECT ${SAFE_USER_COLUMNS} FROM users ${whereClause} ORDER BY id ASC`;
+
+        return this.db.prepare(sql).all(...params);
+    }
+
+    /**
+     * Dodaje novog korisnika sa obaveznim bcrypt heširanjem lozinke.
+     */
+    createUser(data) {
+        const firstName = String(data.firstName || '').trim();
+        const lastName = String(data.lastName || '').trim();
+        const username = String(data.username || '').trim();
+        const email = String(data.email || '').trim().toLowerCase();
+        const phone = data.phone ? String(data.phone).trim() : null;
+        const password = String(data.password || '');
+        const role = String(data.role || '').trim();
+        const status = data.status ? String(data.status).trim() : 'active';
+        const studyProgram = role === 'student' && data.studyProgram ? String(data.studyProgram).trim() : null;
+        const department = role === 'professor' && data.department ? String(data.department).trim() : null;
+
+        if (!firstName || !lastName || !username || !email) {
+            throw new Error('Ime, prezime, korisničko ime i email su obavezni.');
+        }
+        if (password.length < 6) {
+            throw new Error('Lozinka mora imati najmanje 6 karaktera.');
+        }
+        if (!ALLOWED_ROLES.includes(role)) {
+            throw new Error('Neispravna uloga korisnika.');
+        }
+        if (!ALLOWED_STATUSES.includes(status)) {
+            throw new Error('Neispravan status korisnika.');
+        }
+
+        this._ensureUniqueUsernameAndEmail(username, email);
+
+        const passwordHash = bcrypt.hashSync(password, SALT_ROUNDS);
+
+        const result = this.db.prepare(`
+            INSERT INTO users (
+                first_name, last_name, username, email, phone,
+                password_hash, role, status, study_program, department
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+            firstName, lastName, username, email, phone,
+            passwordHash, role, status, studyProgram, department
+        );
+
+        return this.findById(result.lastInsertRowid);
+    }
+
+    /**
+     * Menja osnovne podatke korisnika (i lozinku ako je prosleđena nova).
+     */
+    updateUser(id, data) {
+        const existing = this.findById(id);
+        if (!existing) {
+            throw new Error('Korisnik nije pronađen.');
+        }
+
+        const firstName = data.firstName !== undefined ? String(data.firstName).trim() : existing.first_name;
+        const lastName = data.lastName !== undefined ? String(data.lastName).trim() : existing.last_name;
+        const email = data.email !== undefined ? String(data.email).trim().toLowerCase() : existing.email;
+        const phone = data.phone !== undefined ? (data.phone ? String(data.phone).trim() : null) : existing.phone;
+        const studyProgram = existing.role === 'student'
+            ? (data.studyProgram !== undefined ? (data.studyProgram ? String(data.studyProgram).trim() : null) : existing.study_program)
+            : null;
+        const department = existing.role === 'professor'
+            ? (data.department !== undefined ? (data.department ? String(data.department).trim() : null) : existing.department)
+            : null;
+
+        if (!firstName || !lastName || !email) {
+            throw new Error('Ime, prezime i email ne mogu biti prazni.');
+        }
+
+        this._ensureUniqueUsernameAndEmail(existing.username, email, existing.id);
+
+        if (data.password && String(data.password).trim() !== '') {
+            const newPassword = String(data.password);
+            if (newPassword.length < 6) {
+                throw new Error('Nova lozinka mora imati najmanje 6 karaktera.');
+            }
+            const newHash = bcrypt.hashSync(newPassword, SALT_ROUNDS);
+            this.db.prepare(`
+                UPDATE users
+                SET first_name = ?, last_name = ?, email = ?, phone = ?,
+                    study_program = ?, department = ?, password_hash = ?
+                WHERE id = ?
+            `).run(firstName, lastName, email, phone, studyProgram, department, newHash, existing.id);
+        } else {
+            this.db.prepare(`
+                UPDATE users
+                SET first_name = ?, last_name = ?, email = ?, phone = ?,
+                    study_program = ?, department = ?
+                WHERE id = ?
+            `).run(firstName, lastName, email, phone, studyProgram, department, existing.id);
+        }
+
+        return this.findById(existing.id);
+    }
+
+    /**
+     * Menja status korisnika (active, inactive, blocked), uz zaštitu admin naloga.
+     */
+    changeStatus(id, newStatus, currentAdminId = null) {
+        if (!ALLOWED_STATUSES.includes(newStatus)) {
+            throw new Error('Neispravan status korisnika.');
+        }
+
+        const user = this.findById(id);
+        if (!user) {
+            throw new Error('Korisnik nije pronađen.');
+        }
+
+        if (user.role === 'admin' && newStatus !== 'active') {
+            if (currentAdminId !== null && Number(id) === Number(currentAdminId)) {
+                throw new Error('Administrator ne može da deaktivira ili blokira samog sebe.');
+            }
+            if (user.status === 'active' && this._countActiveAdmins() <= 1) {
+                throw new Error('Ne može se deaktivirati ili blokirati poslednji aktivni administrator.');
+            }
+        }
+
+        this.db.prepare('UPDATE users SET status = ? WHERE id = ?').run(newStatus, user.id);
+        return this.findById(user.id);
+    }
+
+    /**
+     * Trajno briše korisnika iz baze uz poštovanje sigurnosnih pravila:
+     * - admin ne može obrisati samog sebe
+     * - ne može se obrisati poslednji aktivni administrator
+     * - brisanjem studenta kaskadno se brišu prijave (ON DELETE CASCADE)
+     * - brisanjem profesora/admina aktivnosti ostaju (ON DELETE SET NULL)
+     */
+    deleteUser(id, currentAdminId = null) {
+        const user = this.findById(id);
+        if (!user) {
+            throw new Error('Korisnik nije pronađen.');
+        }
+
+        if (currentAdminId !== null && Number(id) === Number(currentAdminId)) {
+            throw new Error('Administrator ne može da obriše samog sebe.');
+        }
+
+        if (user.role === 'admin' && user.status === 'active' && this._countActiveAdmins() <= 1) {
+            throw new Error('Ne može se obrisati poslednji aktivni administrator.');
+        }
+
+        this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+        return { deleted: true, id: user.id };
+    }
+}
+
+module.exports = UserService;
