@@ -1,0 +1,12 @@
+# Zavisnosti
+node_modules/
+
+# SQLite baza podataka (generiše se lokalno)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Okruženje i logovi
+.env
+npm-debug.log*

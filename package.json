@@ -1,0 +1,14 @@
+{
+  "name": "akademija-promocije",
+  "version": "1.0.0",
+  "description": "Veb aplikacija za organizaciju promotivnih aktivnosti Akademije",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^13.2.0"
+  }
+}
