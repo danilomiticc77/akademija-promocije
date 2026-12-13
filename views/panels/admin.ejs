@@ -9,12 +9,48 @@
     </p>
 </section>
 
-<section class="panel-card">
-    <h2>Početna stranica administratora</h2>
-    <p>
-        Prijavljeni ste kao administrator sistema (korisničko ime: <strong><%= currentUser.username %></strong>).
-        U narednim fazama ovde će biti dostupno upravljanje korisnicima, promotivnim aktivnostima, terminima i statistikom.
-    </p>
+<section class="stats-grid" aria-label="Pregled sistema">
+    <article class="stat-card">
+        <div class="stat-label">Aktivni studenti</div>
+        <div class="stat-value"><%= stats.activeStudents %></div>
+        <div class="stat-meta">Korisnici sa ulogom student</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Aktivni profesori</div>
+        <div class="stat-value"><%= stats.activeProfessors %></div>
+        <div class="stat-meta">Korisnici sa ulogom profesor</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Aktivni administratori</div>
+        <div class="stat-value"><%= stats.activeAdmins %></div>
+        <div class="stat-meta">Administratorski nalozi</div>
+    </article>
+
+    <article class="stat-card stat-card-warn">
+        <div class="stat-label">Blokirani korisnici</div>
+        <div class="stat-value"><%= stats.blockedUsers %></div>
+        <div class="stat-meta">Nalozi sa zabranjenim pristupom</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Buduće aktivnosti</div>
+        <div class="stat-value"><%= stats.plannedActivities %></div>
+        <div class="stat-meta">Aktivnosti u statusu planirano</div>
+    </article>
+
+    <article class="stat-card stat-card-success">
+        <div class="stat-label">Završene aktivnosti</div>
+        <div class="stat-value"><%= stats.completedActivities %></div>
+        <div class="stat-meta">Realizovane promocije</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Ukupan broj prijava</div>
+        <div class="stat-value"><%= stats.totalRegistrations %></div>
+        <div class="stat-meta">Aktivnih prijava: <%= stats.activeRegistrations %></div>
+    </article>
 </section>
 
 <%- include('../partials/footer') %>

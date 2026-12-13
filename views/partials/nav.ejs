@@ -3,8 +3,12 @@
     const menuByRole = {
         admin: [
             { label: 'Početna', href: '/admin', active: activePage === 'home', enabled: true },
-            { label: 'Korisnici', href: '#', active: false, enabled: false },
-            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
+            { label: 'Korisnici', href: '/admin/users', active: activePage === 'users', enabled: true },
+            { label: 'Profesori', href: '/admin/professors', active: activePage === 'professors', enabled: true },
+            { label: 'Studenti', href: '/admin/students', active: activePage === 'students', enabled: true },
+            { label: 'Lokacije', href: '/admin/locations', active: activePage === 'locations', enabled: true },
+            { label: 'Aktivnosti', href: '/admin/activities', active: activePage === 'activities', enabled: true },
+            { label: 'Završene aktivnosti', href: '/admin/completed', active: activePage === 'completed', enabled: true },
             { label: 'Statistika', href: '#', active: false, enabled: false },
             { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ],
