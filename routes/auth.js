@@ -1,6 +1,7 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { noCache, requireLogin } = require('../middleware/auth');
+const { ensureCsrfToken } = require('../middleware/csrf');
 
 const NOTICE_MESSAGES = {
     login_required: 'Morate se prijaviti da biste pristupili traženoj stranici.',
@@ -67,6 +68,8 @@ function createAuthRouter(authService, options = {}) {
                 // U sesiju upisujemo isključivo userId i role (nikad lozinku ili heš)
                 req.session.userId = result.user.id;
                 req.session.role = result.user.role;
+                // Generišemo novi CSRF token za novu sesiju
+                ensureCsrfToken(req);
 
                 req.session.save((saveErr) => {
                     if (saveErr) {

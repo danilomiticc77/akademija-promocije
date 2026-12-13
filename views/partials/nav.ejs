@@ -64,9 +64,16 @@
             </div>
         <% } %>
         <form method="POST" action="/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn-logout">Odjavi se</button>
         </form>
     </div>
 </aside>
 
 <main class="main-content">
+    <% if (flash && flash.error) { %>
+        <div class="alert-error" role="alert"><%= flash.error %></div>
+    <% } %>
+    <% if (flash && flash.success) { %>
+        <div class="alert-success" role="status"><%= flash.success %></div>
+    <% } %>

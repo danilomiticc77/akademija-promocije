@@ -11,10 +11,10 @@
         <section class="login-card">
             <h1 class="brand-title">403 — Nemate pristup</h1>
             <p class="login-description" style="margin-top: 12px;">
-                Vaš nalog nema ovlašćenje za otvaranje ove stranice.
+                <%= typeof message !== 'undefined' && message ? message : 'Vaš nalog nema ovlašćenje za otvaranje ove stranice.' %>
             </p>
             <a href="/" class="btn-primary" style="display:block; text-align:center; text-decoration:none;">
-                Nazad na moj panel
+                Nazad na početnu stranicu
             </a>
         </section>
     </main>

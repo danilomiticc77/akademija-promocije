@@ -8,6 +8,8 @@ const { getDatabase } = require('./db/database');
 const AuthService = require('./services/authService');
 const AdminDashboardService = require('./services/adminDashboardService');
 const { createLoadUser } = require('./middleware/auth');
+const { csrfProtection } = require('./middleware/csrf');
+const { flashMessages } = require('./middleware/flash');
 const createAuthRouter = require('./routes/auth');
 const createAdminRouter = require('./routes/admin');
 const createPanelsRouter = require('./routes/panels');
@@ -78,6 +80,10 @@ function createApp(options = {}) {
 
     // Statički fajlovi (CSS, JavaScript, slike)
     app.use(express.static(path.join(__dirname, 'public')));
+
+    // Flash poruke i CSRF zaštita za sve POST forme
+    app.use(flashMessages);
+    app.use(csrfProtection);
 
     // Servisi, provera korisnika iz baze i rute
     const authService = new AuthService(db);
