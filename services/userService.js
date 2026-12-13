@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const { getDatabase } = require('../db/database');
+const { isValidEmail, isValidPhone } = require('../utils/validation');
 
 const SALT_ROUNDS = 10;
 const ALLOWED_ROLES = ['admin', 'professor', 'student'];
@@ -190,7 +191,8 @@ class UserService {
     /**
      * Dodaje novog korisnika sa obaveznim bcrypt heširanjem lozinke.
      */
-    createUser(data) {
+    createUser(data, options = {}) {
+        const requireRoleDetails = Boolean(options.requireRoleDetails);
         const firstName = String(data.firstName || '').trim();
         const lastName = String(data.lastName || '').trim();
         const username = String(data.username || '').trim();
@@ -205,14 +207,29 @@ class UserService {
         if (!firstName || !lastName || !username || !email) {
             throw new Error('Ime, prezime, korisničko ime i email su obavezni.');
         }
-        if (password.length < 6) {
-            throw new Error('Lozinka mora imati najmanje 6 karaktera.');
+        if (username.length < 3 || /\s/.test(username)) {
+            throw new Error('Korisničko ime mora imati najmanje 3 karaktera bez razmaka.');
+        }
+        if (!isValidEmail(email)) {
+            throw new Error('Unesite ispravnu email adresu.');
+        }
+        if (!isValidPhone(phone)) {
+            throw new Error('Broj telefona nije u ispravnom formatu (unesite 6–15 cifara).');
+        }
+        if (password.length < 8) {
+            throw new Error('Lozinka mora imati najmanje 8 karaktera.');
         }
         if (!ALLOWED_ROLES.includes(role)) {
             throw new Error('Neispravna uloga korisnika.');
         }
         if (!ALLOWED_STATUSES.includes(status)) {
             throw new Error('Neispravan status korisnika.');
+        }
+        if (requireRoleDetails && role === 'student' && !studyProgram) {
+            throw new Error('Studijski program je obavezan za studenta.');
+        }
+        if (requireRoleDetails && role === 'professor' && !department) {
+            throw new Error('Katedra je obavezna za profesora.');
         }
 
         this._ensureUniqueUsernameAndEmail(username, email);

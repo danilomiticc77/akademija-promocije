@@ -46,6 +46,58 @@ function createAdminRouter({ adminDashboardService, userService }) {
         });
     });
 
+    // Forma za dodavanje novog korisnika
+    router.get('/users/new', (req, res) => {
+        return res.render('admin/users/new', {
+            title: 'Dodaj novog korisnika',
+            activePage: 'users',
+            error: null,
+            formData: {
+                firstName: '',
+                lastName: '',
+                username: '',
+                email: '',
+                phone: '',
+                role: 'student',
+                status: 'active',
+                studyProgram: '',
+                department: ''
+            }
+        });
+    });
+
+    // Obrada dodavanja novog korisnika (POST -> Redirect -> GET)
+    router.post('/users', (req, res) => {
+        const body = req.body || {};
+        const formData = {
+            firstName: cleanText(body.firstName),
+            lastName: cleanText(body.lastName),
+            username: cleanText(body.username),
+            email: cleanText(body.email),
+            phone: cleanText(body.phone),
+            role: cleanText(body.role) || 'student',
+            status: cleanText(body.status) || 'active',
+            studyProgram: cleanText(body.studyProgram),
+            department: cleanText(body.department)
+        };
+
+        try {
+            const created = userService.createUser(
+                { ...formData, password: body.password || '' },
+                { requireRoleDetails: true }
+            );
+            req.setFlash('success', `Korisnik "${created.username}" je uspešno kreiran.`);
+            return res.redirect('/admin/users');
+        } catch (err) {
+            return res.status(400).render('admin/users/new', {
+                title: 'Dodaj novog korisnika',
+                activePage: 'users',
+                error: err.message,
+                formData
+            });
+        }
+    });
+
     return router;
 }
 
