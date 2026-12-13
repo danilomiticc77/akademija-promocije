@@ -1,6 +1,11 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 
+const NOTICE_MESSAGES = {
+    login_required: 'Morate se prijaviti da biste pristupili traženoj stranici.',
+    unavailable: 'Vaš nalog je u međuvremenu blokiran, deaktiviran ili obrisan.'
+};
+
 /**
  * Kreira Express ruter za autentifikaciju (prijava, odjava, promena i reset lozinke).
  * Rute samo primaju HTTP zahtev i pozivaju AuthService — bez SQL upita u rutama.
@@ -25,16 +30,14 @@ function createAuthRouter(authService, options = {}) {
 
     // Početna stranica sa brendingom Akademije i formom za prijavu
     router.get('/', (req, res) => {
-        if (req.session && req.session.userId) {
-            const activeUser = authService.getActiveUserById(req.session.userId);
-            if (activeUser) {
-                return res.redirect(authService.getPanelPathByRole(activeUser.role));
-            }
+        if (req.currentUser) {
+            return res.redirect(authService.getPanelPathByRole(req.currentUser.role));
         }
 
+        const noticeKey = req.query && req.query.notice ? String(req.query.notice) : '';
         return res.render('login', {
             title: 'Prijava — Akademija',
-            error: null,
+            error: NOTICE_MESSAGES[noticeKey] || null,
             identifier: ''
         });
     });

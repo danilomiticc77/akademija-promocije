@@ -18,8 +18,8 @@
 
     <main style="max-width:860px; margin:32px auto; padding:24px; background:#ffffff; border:1px solid #e8eaf1; border-radius:12px;">
         <h1><%= title %></h1>
-        <p>Uloga: <strong><%= roleLabel %></strong> (userId: <%= userId %>, role: <%= role %>)</p>
-        <p style="color:#727a91;">Privremeni prikaz panela — pun bočni meni i zaštita po ulogama stižu u koracima 2.5 i 2.6.</p>
+        <p>Dobrodošli, <strong><%= user.first_name %> <%= user.last_name %></strong> (Uloga: <%= roleLabel %>).</p>
+        <p style="color:#727a91;">Privremeni prikaz panela — pun bočni meni i zajednički EJS delovi stižu u Koraku 2.6.</p>
     </main>
 </body>
 </html>

@@ -1,49 +1,42 @@
 const express = require('express');
-const { noCache } = require('../middleware/auth');
+const { noCache, requireLogin, requireRole } = require('../middleware/auth');
 
 /**
- * Privremeni ruter za panele po ulogama (/admin, /professor, /student).
- * U Koraku 2.4 dodati su noCache i dugme za odjavu; potpuna zaštita uloga stiže u Koraku 2.5.
+ * Ruter za zaštićene panele po ulogama (/admin, /professor, /student).
+ * Svaki prefiks zaštićen je sa requireLogin i odgovarajućim requireRole middleware-om.
  */
 function createPanelsRouter() {
     const router = express.Router();
 
-    // Sve stranice panela imaju Cache-Control: no-store
+    // Sve zaštićene stranice imaju Cache-Control: no-store
     router.use(noCache);
 
+    // Zaštita celih grana ruta: /admin/*, /professor/*, /student/*
+    router.use('/admin', requireLogin, requireRole('admin'));
+    router.use('/professor', requireLogin, requireRole('professor'));
+    router.use('/student', requireLogin, requireRole('student'));
+
     router.get('/admin', (req, res) => {
-        if (!req.session || !req.session.userId) {
-            return res.redirect('/');
-        }
         return res.render('panel', {
             title: 'Administratorski panel',
             roleLabel: 'Administrator',
-            userId: req.session.userId,
-            role: req.session.role
+            user: req.currentUser
         });
     });
 
     router.get('/professor', (req, res) => {
-        if (!req.session || !req.session.userId) {
-            return res.redirect('/');
-        }
         return res.render('panel', {
             title: 'Profesorski panel',
             roleLabel: 'Profesor',
-            userId: req.session.userId,
-            role: req.session.role
+            user: req.currentUser
         });
     });
 
     router.get('/student', (req, res) => {
-        if (!req.session || !req.session.userId) {
-            return res.redirect('/');
-        }
         return res.render('panel', {
             title: 'Studentski panel',
             roleLabel: 'Student',
-            userId: req.session.userId,
-            role: req.session.role
+            user: req.currentUser
         });
     });
 

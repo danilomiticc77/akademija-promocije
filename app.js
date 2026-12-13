@@ -6,6 +6,7 @@ const SqliteStore = require('better-sqlite3-session-store')(session);
 
 const { getDatabase } = require('./db/database');
 const AuthService = require('./services/authService');
+const { createLoadUser } = require('./middleware/auth');
 const createAuthRouter = require('./routes/auth');
 const createPanelsRouter = require('./routes/panels');
 
@@ -76,10 +77,27 @@ function createApp(options = {}) {
     // Statički fajlovi (CSS, JavaScript, slike)
     app.use(express.static(path.join(__dirname, 'public')));
 
-    // Servisi i rute
+    // Servisi, provera korisnika iz baze i rute
     const authService = new AuthService(db);
+    app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
+
     app.use('/', createAuthRouter(authService, options));
     app.use('/', createPanelsRouter());
+
+    // Stranica za nepostojeće rute (404)
+    app.use((req, res) => {
+        res.status(404).render('errors/404', {
+            title: '404 — Stranica nije pronađena'
+        });
+    });
+
+    // Globalni handler za serverske greške (500) — bez prikazivanja internih detalja
+    app.use((err, req, res, next) => {
+        console.error(err);
+        res.status(500).render('errors/500', {
+            title: '500 — Greška na serveru'
+        });
+    });
 
     return app;
 }
