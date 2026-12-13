@@ -17,26 +17,26 @@ function createPanelsRouter() {
     router.use('/student', requireLogin, requireRole('student'));
 
     router.get('/admin', (req, res) => {
-        return res.render('panel', {
+        return res.render('panels/admin', {
             title: 'Administratorski panel',
             roleLabel: 'Administrator',
-            user: req.currentUser
+            activePage: 'home'
         });
     });
 
     router.get('/professor', (req, res) => {
-        return res.render('panel', {
+        return res.render('panels/professor', {
             title: 'Profesorski panel',
             roleLabel: 'Profesor',
-            user: req.currentUser
+            activePage: 'home'
         });
     });
 
     router.get('/student', (req, res) => {
-        return res.render('panel', {
+        return res.render('panels/student', {
             title: 'Studentski panel',
             roleLabel: 'Student',
-            user: req.currentUser
+            activePage: 'home'
         });
     });
 

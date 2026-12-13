@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">
+        Dobrodošli, <strong><%= currentUser.first_name %> <%= currentUser.last_name %></strong>
+        <span class="role-pill"><%= roleLabel %></span>
+    </p>
+</section>
+
+<section class="panel-card">
+    <h2>Početna stranica administratora</h2>
+    <p>
+        Prijavljeni ste kao administrator sistema (korisničko ime: <strong><%= currentUser.username %></strong>).
+        U narednim fazama ovde će biti dostupno upravljanje korisnicima, promotivnim aktivnostima, terminima i statistikom.
+    </p>
+</section>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,65 @@
+<%
+    // Definicija stavki navigacije po ulozi (buduće stavke su za sada neaktivne)
+    const menuByRole = {
+        admin: [
+            { label: 'Početna', href: '/admin', active: activePage === 'home', enabled: true },
+            { label: 'Korisnici', href: '#', active: false, enabled: false },
+            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
+            { label: 'Statistika', href: '#', active: false, enabled: false }
+        ],
+        professor: [
+            { label: 'Početna', href: '/professor', active: activePage === 'home', enabled: true },
+            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
+            { label: 'Studenti', href: '#', active: false, enabled: false }
+        ],
+        student: [
+            { label: 'Početna', href: '/student', active: activePage === 'home', enabled: true },
+            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
+            { label: 'Moje prijave', href: '#', active: false, enabled: false },
+            { label: 'Poruke', href: '#', active: false, enabled: false }
+        ]
+    };
+    const navItems = currentUser ? (menuByRole[currentUser.role] || []) : [];
+%>
+<aside class="sidebar" aria-label="Glavna navigacija">
+    <div class="sidebar-brand">
+        <div class="logo-placeholder" aria-hidden="true">AP</div>
+        <div>
+            <div class="sidebar-title">Akademija</div>
+            <div class="sidebar-subtitle">Promocije</div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section-label">MENI</div>
+        <ul class="nav-list">
+            <% for (const item of navItems) { %>
+                <li>
+                    <% if (item.enabled) { %>
+                        <a href="<%= item.href %>" class="nav-item <%= item.active ? 'active' : '' %>">
+                            <%= item.label %>
+                        </a>
+                    <% } else { %>
+                        <span class="nav-item nav-disabled" aria-disabled="true">
+                            <%= item.label %> <small>(uskoro)</small>
+                        </span>
+                    <% } %>
+                </li>
+            <% } %>
+        </ul>
+    </nav>
+
+    <div class="sidebar-footer">
+        <% if (currentUser) { %>
+            <div class="sidebar-user">
+                <div class="sidebar-user-name"><%= currentUser.first_name %> <%= currentUser.last_name %></div>
+                <div class="sidebar-user-role"><%= roleLabel %></div>
+            </div>
+        <% } %>
+        <form method="POST" action="/logout">
+            <button type="submit" class="btn-logout">Odjavi se</button>
+        </form>
+    </div>
+</aside>
+
+<main class="main-content">
