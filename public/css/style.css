@@ -107,6 +107,11 @@ body {
     font-size: 14px;
 }
 
+.login-card .alert-error,
+.login-card .alert-success {
+    margin-top: 14px;
+}
+
 .form-group {
     margin-bottom: 16px;
 }
