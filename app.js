@@ -6,6 +6,7 @@ const SqliteStore = require('better-sqlite3-session-store')(session);
 
 const { getDatabase } = require('./db/database');
 const AuthService = require('./services/authService');
+const UserService = require('./services/userService');
 const AdminDashboardService = require('./services/adminDashboardService');
 const { createLoadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
@@ -87,11 +88,12 @@ function createApp(options = {}) {
 
     // Servisi, provera korisnika iz baze i rute
     const authService = new AuthService(db);
+    const userService = new UserService(db);
     const adminDashboardService = new AdminDashboardService(db);
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
-    app.use('/admin', createAdminRouter({ adminDashboardService }));
+    app.use('/admin', createAdminRouter({ adminDashboardService, userService }));
     app.use('/', createPanelsRouter());
 
     // Stranica za nepostojeće rute (404)

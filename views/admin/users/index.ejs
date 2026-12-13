@@ -1,0 +1,134 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<%
+    const roleLabels = { admin: 'Administrator', professor: 'Profesor', student: 'Student' };
+    const statusLabels = { active: 'Aktivan', inactive: 'Neaktivan', blocked: 'Blokiran' };
+
+    function buildPageUrl(pageNum) {
+        const params = new URLSearchParams();
+        if (filters.search) params.set('search', filters.search);
+        if (filters.role) params.set('role', filters.role);
+        if (filters.status) params.set('status', filters.status);
+        params.set('page', String(pageNum));
+        return `/admin/users?${params.toString()}`;
+    }
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Ukupno pronađeno: <strong><%= pagination.totalItems %></strong> korisnika</p>
+    </div>
+    <a href="/admin/users/new" class="btn-primary btn-inline">Dodaj novog korisnika</a>
+</section>
+
+<section class="panel-card filter-card">
+    <form method="GET" action="/admin/users" class="filter-form">
+        <div class="filter-field filter-search">
+            <label for="search">Pretraga</label>
+            <input
+                type="text"
+                id="search"
+                name="search"
+                value="<%= filters.search %>"
+                placeholder="Ime, prezime, korisničko ime ili email..."
+            >
+        </div>
+
+        <div class="filter-field">
+            <label for="role">Uloga</label>
+            <select id="role" name="role">
+                <option value="">Sve uloge</option>
+                <option value="admin" <%= filters.role === 'admin' ? 'selected' : '' %>>Administrator</option>
+                <option value="professor" <%= filters.role === 'professor' ? 'selected' : '' %>>Profesor</option>
+                <option value="student" <%= filters.role === 'student' ? 'selected' : '' %>>Student</option>
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                <option value="">Svi statusi</option>
+                <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Aktivan</option>
+                <option value="inactive" <%= filters.status === 'inactive' ? 'selected' : '' %>>Neaktivan</option>
+                <option value="blocked" <%= filters.status === 'blocked' ? 'selected' : '' %>>Blokiran</option>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn-primary btn-inline">Primeni</button>
+            <a href="/admin/users" class="btn-secondary">Resetuj</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel-card table-card">
+    <% if (users.length === 0) { %>
+        <p>Nema korisnika koji odgovaraju zadatim filterima.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ime i prezime</th>
+                        <th>Korisničko ime</th>
+                        <th>Email</th>
+                        <th>Uloga</th>
+                        <th>Status</th>
+                        <th>Datum kreiranja</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const u of users) { %>
+                        <tr>
+                            <td><strong><%= u.first_name %> <%= u.last_name %></strong></td>
+                            <td><%= u.username %></td>
+                            <td><%= u.email %></td>
+                            <td><span class="role-pill"><%= roleLabels[u.role] || u.role %></span></td>
+                            <td>
+                                <span class="status-badge status-<%= u.status %>">
+                                    <%= statusLabels[u.status] || u.status %>
+                                </span>
+                            </td>
+                            <td><%= String(u.created_at || '').slice(0, 10) %></td>
+                            <td class="actions-cell">
+                                <a href="/admin/users/<%= u.id %>" class="action-link">Pregled</a>
+                                <a href="/admin/users/<%= u.id %>/edit" class="action-link">Izmeni</a>
+                                <a href="/admin/users/<%= u.id %>/status" class="action-link">
+                                    <%= u.status === 'blocked' ? 'Aktiviraj' : 'Blokiraj' %>
+                                </a>
+                                <a href="/admin/users/<%= u.id %>/delete" class="action-link action-danger">Obriši</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+        <% if (pagination.totalPages > 1) { %>
+            <nav class="pagination" aria-label="Paginacija korisnika">
+                <span class="pagination-info">
+                    Strana <%= pagination.currentPage %> od <%= pagination.totalPages %>
+                </span>
+                <div class="pagination-links">
+                    <% if (pagination.currentPage > 1) { %>
+                        <a href="<%= buildPageUrl(pagination.currentPage - 1) %>" class="page-link">&laquo; Prethodna</a>
+                    <% } %>
+                    <% for (let p = 1; p <= pagination.totalPages; p++) { %>
+                        <a
+                            href="<%= buildPageUrl(p) %>"
+                            class="page-link <%= p === pagination.currentPage ? 'active' : '' %>"
+                        ><%= p %></a>
+                    <% } %>
+                    <% if (pagination.currentPage < pagination.totalPages) { %>
+                        <a href="<%= buildPageUrl(pagination.currentPage + 1) %>" class="page-link">Sledeća &raquo;</a>
+                    <% } %>
+                </div>
+            </nav>
+        <% } %>
+    <% } %>
+</section>
+
+<%- include('../../partials/footer') %>

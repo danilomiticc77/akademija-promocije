@@ -112,31 +112,79 @@ class UserService {
 
     /**
      * Vraća listu korisnika uz opciono filtriranje po ulozi, statusu ili pretrazi.
+     * Upit je potpuno statičan i parametrizovan (bez spajanja SQL teksta).
      */
     listUsers(filters = {}) {
-        const conditions = [];
-        const params = [];
+        const role = filters.role && ALLOWED_ROLES.includes(filters.role) ? filters.role : '';
+        const status = filters.status && ALLOWED_STATUSES.includes(filters.status) ? filters.status : '';
+        const search = filters.search ? String(filters.search).trim() : '';
+        const searchPattern = `%${search}%`;
 
-        if (filters.role && ALLOWED_ROLES.includes(filters.role)) {
-            conditions.push('role = ?');
-            params.push(filters.role);
-        }
+        return this.db.prepare(`
+            SELECT ${SAFE_USER_COLUMNS}
+            FROM users
+            WHERE (@role = '' OR role = @role)
+              AND (@status = '' OR status = @status)
+              AND (
+                  @search = ''
+                  OR first_name LIKE @searchPattern
+                  OR last_name LIKE @searchPattern
+                  OR (first_name || ' ' || last_name) LIKE @searchPattern
+                  OR username LIKE @searchPattern
+                  OR email LIKE @searchPattern
+              )
+            ORDER BY id ASC
+        `).all({ role, status, search, searchPattern });
+    }
 
-        if (filters.status && ALLOWED_STATUSES.includes(filters.status)) {
-            conditions.push('status = ?');
-            params.push(filters.status);
-        }
+    /**
+     * Vraća paginiranu listu korisnika uz pretragu i filtere (statičan parametrizovan SQL).
+     */
+    listUsersPaginated(filters = {}, page = 1, pageSize = 15) {
+        const role = filters.role && ALLOWED_ROLES.includes(filters.role) ? filters.role : '';
+        const status = filters.status && ALLOWED_STATUSES.includes(filters.status) ? filters.status : '';
+        const search = filters.search ? String(filters.search).trim() : '';
+        const searchPattern = `%${search}%`;
 
-        if (filters.search && String(filters.search).trim() !== '') {
-            const term = `%${String(filters.search).trim()}%`;
-            conditions.push('(first_name LIKE ? OR last_name LIKE ? OR username LIKE ? OR email LIKE ?)');
-            params.push(term, term, term, term);
-        }
+        const limit = Number.isInteger(Number(pageSize)) && Number(pageSize) > 0 ? Number(pageSize) : 15;
+        const requestedPage = Number.isInteger(Number(page)) && Number(page) > 0 ? Number(page) : 1;
 
-        const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-        const sql = `SELECT ${SAFE_USER_COLUMNS} FROM users ${whereClause} ORDER BY id ASC`;
+        const whereSql = `
+            WHERE (@role = '' OR role = @role)
+              AND (@status = '' OR status = @status)
+              AND (
+                  @search = ''
+                  OR first_name LIKE @searchPattern
+                  OR last_name LIKE @searchPattern
+                  OR (first_name || ' ' || last_name) LIKE @searchPattern
+                  OR username LIKE @searchPattern
+                  OR email LIKE @searchPattern
+              )
+        `;
 
-        return this.db.prepare(sql).all(...params);
+        const totalItems = this.db
+            .prepare(`SELECT COUNT(*) AS total FROM users ${whereSql}`)
+            .get({ role, status, search, searchPattern }).total;
+
+        const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+        const currentPage = Math.min(requestedPage, totalPages);
+        const offset = (currentPage - 1) * limit;
+
+        const items = this.db.prepare(`
+            SELECT ${SAFE_USER_COLUMNS}
+            FROM users
+            ${whereSql}
+            ORDER BY id ASC
+            LIMIT @limit OFFSET @offset
+        `).all({ role, status, search, searchPattern, limit, offset });
+
+        return {
+            items,
+            totalItems,
+            totalPages,
+            currentPage,
+            pageSize: limit
+        };
     }
 
     /**
