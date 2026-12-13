@@ -69,6 +69,15 @@ class UserService {
     }
 
     /**
+     * Pronalazi korisnika po ID-u uključujući password_hash (za promenu lozinke).
+     */
+    findAuthById(id) {
+        return this.db
+            .prepare('SELECT * FROM users WHERE id = ?')
+            .get(Number(id)) || null;
+    }
+
+    /**
      * Pronalazi korisnika po korisničkom imenu uključujući password_hash (za prijavu).
      */
     findAuthByUsername(username) {

@@ -9,8 +9,25 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 let sharedDb = null;
 
 /**
- * Otvara novu konekciju ka SQLite bazi, uključuje strane ključeve
- * i kreira sve tabele iz schema.sql ako već ne postoje.
+ * Izvršava migracije nad postojećom bazom podataka (bez gubitka postojećih podataka).
+ */
+function runMigrations(db) {
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            used_at TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+    `);
+}
+
+/**
+ * Otvara novu konekciju ka SQLite bazi, uključuje strane ključeve,
+ * kreira tabele iz schema.sql ako ne postoje i pokreće migracije.
  */
 function createDatabase(dbPath = DEFAULT_DB_PATH) {
     // Za fajl baze (kada nije ':memory:') osiguravamo da folder postoji
@@ -26,6 +43,9 @@ function createDatabase(dbPath = DEFAULT_DB_PATH) {
     // Učitavamo šemu i kreiramo tabele ako već ne postoje
     const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
     db.exec(schemaSql);
+
+    // Primenjujemo migracije i na već postojeće .db fajlove
+    runMigrations(db);
 
     return db;
 }
@@ -54,6 +74,7 @@ function closeDatabase() {
 module.exports = {
     DEFAULT_DB_PATH,
     createDatabase,
+    runMigrations,
     getDatabase,
     closeDatabase
 };

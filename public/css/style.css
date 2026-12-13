@@ -154,6 +154,17 @@ body {
     color: var(--muted);
 }
 
+.text-link {
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.text-link:hover {
+    text-decoration: underline;
+}
+
 /* --- Zajednički raspored panela (bočni meni levo, sadržaj desno) --- */
 .app-shell {
     min-height: 100vh;

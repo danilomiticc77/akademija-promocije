@@ -1,5 +1,6 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
+const { noCache, requireLogin } = require('../middleware/auth');
 
 const NOTICE_MESSAGES = {
     login_required: 'Morate se prijaviti da biste pristupili traženoj stranici.',
@@ -95,6 +96,118 @@ function createAuthRouter(authService, options = {}) {
             res.clearCookie(cookieName);
             return res.redirect('/');
         });
+    });
+
+    // Promena lozinke za prijavljenog korisnika
+    router.get('/change-password', noCache, requireLogin, (req, res) => {
+        return res.render('auth/change-password', {
+            title: 'Promena lozinke',
+            activePage: 'change-password',
+            error: null,
+            success: null
+        });
+    });
+
+    router.post('/change-password', noCache, requireLogin, async (req, res, next) => {
+        try {
+            const { currentPassword, newPassword, confirmPassword } = req.body || {};
+            const result = await authService.changePassword(
+                req.currentUser.id,
+                currentPassword,
+                newPassword,
+                confirmPassword
+            );
+
+            if (!result.ok) {
+                return res.status(result.statusCode).render('auth/change-password', {
+                    title: 'Promena lozinke',
+                    activePage: 'change-password',
+                    error: result.error,
+                    success: null
+                });
+            }
+
+            return res.render('auth/change-password', {
+                title: 'Promena lozinke',
+                activePage: 'change-password',
+                error: null,
+                success: 'Lozinka je uspešno promenjena.'
+            });
+        } catch (err) {
+            return next(err);
+        }
+    });
+
+    // Zaboravljena lozinka (zahtev za reset)
+    router.get('/forgot-password', (req, res) => {
+        return res.render('auth/forgot-password', {
+            title: 'Zaboravljena lozinka — Akademija',
+            error: null,
+            message: null
+        });
+    });
+
+    router.post('/forgot-password', (req, res) => {
+        const email = req.body && req.body.email ? String(req.body.email) : '';
+        const baseUrl = `${req.protocol}://${req.get('host')}`;
+        const result = authService.requestPasswordReset(email, baseUrl);
+
+        if (!result.ok) {
+            return res.status(result.statusCode).render('auth/forgot-password', {
+                title: 'Zaboravljena lozinka — Akademija',
+                error: result.error,
+                message: null
+            });
+        }
+
+        return res.render('auth/forgot-password', {
+            title: 'Zaboravljena lozinka — Akademija',
+            error: null,
+            message: result.message
+        });
+    });
+
+    // Reset lozinke pomoću jednokratnog tokena iz linka
+    router.get('/reset-password/:token', (req, res) => {
+        const token = req.params.token;
+        const check = authService.validateResetToken(token);
+
+        return res.status(check.valid ? 200 : 400).render('auth/reset-password', {
+            title: 'Postavljanje nove lozinke — Akademija',
+            tokenValid: check.valid,
+            token,
+            error: check.valid ? null : check.error,
+            success: null
+        });
+    });
+
+    router.post('/reset-password/:token', async (req, res, next) => {
+        try {
+            const token = req.params.token;
+            const { newPassword, confirmPassword } = req.body || {};
+            const result = await authService.resetPassword(token, newPassword, confirmPassword);
+
+            if (!result.ok) {
+                const check = authService.validateResetToken(token);
+                return res.status(result.statusCode).render('auth/reset-password', {
+                    title: 'Postavljanje nove lozinke — Akademija',
+                    tokenValid: check.valid,
+                    token,
+                    error: result.error,
+                    success: null
+                });
+            }
+
+            return res.render('auth/reset-password', {
+                title: 'Postavljanje nove lozinke — Akademija',
+                tokenValid: false,
+                token,
+                error: null,
+                success: 'Lozinka je uspešno promenjena. Sada možete da se prijavite.'
+            });
+        } catch (err) {
+            return next(err);
+        }
     });
 
     return router;

@@ -17,6 +17,7 @@ function seedDatabase(db) {
     const runSeed = db.transaction(() => {
         // 1. Brisanje starih podataka od zavisnih ka glavnim tabelama
         db.exec(`
+            DELETE FROM password_resets;
             DELETE FROM expenses;
             DELETE FROM messages;
             DELETE FROM notifications;

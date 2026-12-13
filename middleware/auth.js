@@ -9,6 +9,12 @@ function noCache(req, res, next) {
     next();
 }
 
+const ROLE_LABELS = {
+    admin: 'Administrator',
+    professor: 'Profesor',
+    student: 'Student'
+};
+
 /**
  * Učitava i proverava status prijavljenog korisnika iz baze pri SVAKOM zahtevu.
  * Ako je korisnik u međuvremenu blokiran, deaktiviran ili obrisan, sesija se odmah poništava.
@@ -17,6 +23,7 @@ function createLoadUser(authService, cookieName = 'akademija.sid') {
     return function loadUser(req, res, next) {
         req.currentUser = null;
         res.locals.currentUser = null;
+        res.locals.roleLabel = '';
 
         if (!req.session || !req.session.userId) {
             return next();
@@ -36,6 +43,7 @@ function createLoadUser(authService, cookieName = 'akademija.sid') {
         req.currentUser = activeUser;
         req.session.role = activeUser.role;
         res.locals.currentUser = activeUser;
+        res.locals.roleLabel = ROLE_LABELS[activeUser.role] || '';
         return next();
     };
 }

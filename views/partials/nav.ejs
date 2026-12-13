@@ -5,18 +5,21 @@
             { label: 'Početna', href: '/admin', active: activePage === 'home', enabled: true },
             { label: 'Korisnici', href: '#', active: false, enabled: false },
             { label: 'Aktivnosti', href: '#', active: false, enabled: false },
-            { label: 'Statistika', href: '#', active: false, enabled: false }
+            { label: 'Statistika', href: '#', active: false, enabled: false },
+            { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ],
         professor: [
             { label: 'Početna', href: '/professor', active: activePage === 'home', enabled: true },
             { label: 'Aktivnosti', href: '#', active: false, enabled: false },
-            { label: 'Studenti', href: '#', active: false, enabled: false }
+            { label: 'Studenti', href: '#', active: false, enabled: false },
+            { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ],
         student: [
             { label: 'Početna', href: '/student', active: activePage === 'home', enabled: true },
             { label: 'Aktivnosti', href: '#', active: false, enabled: false },
             { label: 'Moje prijave', href: '#', active: false, enabled: false },
-            { label: 'Poruke', href: '#', active: false, enabled: false }
+            { label: 'Poruke', href: '#', active: false, enabled: false },
+            { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ]
     };
     const navItems = currentUser ? (menuByRole[currentUser.role] || []) : [];
