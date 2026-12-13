@@ -1,18 +1,54 @@
 const path = require('path');
 const express = require('express');
+const session = require('express-session');
+const Database = require('better-sqlite3');
+const SqliteStore = require('better-sqlite3-session-store')(session);
+
 const { getDatabase } = require('./db/database');
 const AuthService = require('./services/authService');
 const createAuthRouter = require('./routes/auth');
 const createPanelsRouter = require('./routes/panels');
 
+// Podklasa koja osigurava da interval za čišćenje isteklih sesija ne blokira gašenje Node procesa
+class AppSqliteSessionStore extends SqliteStore {
+    startInterval() {
+        const timer = setInterval(this.clearExpiredSessions.bind(this), this.expired.intervalMs);
+        if (typeof timer.unref === 'function') {
+            timer.unref();
+        }
+        return timer;
+    }
+}
+
 /**
  * Kreira i konfiguriše Express aplikaciju bez pokretanja porta.
- * Ovo omogućava da server.js pokrene aplikaciju na portu, a testovi da je
- * koriste direktno u memoriji preko supertest biblioteke.
+ * Omogućava da server.js pokrene aplikaciju na portu, a testovi da je
+ * učitaju direktno preko supertest biblioteke.
  */
 function createApp(options = {}) {
     const app = express();
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    if (isProduction && !process.env.SESSION_SECRET) {
+        throw new Error('SESSION_SECRET mora biti podešen u produkciji.');
+    }
+
+    if (isProduction) {
+        app.set('trust proxy', 1);
+    }
+
     const db = options.db || getDatabase();
+
+    // Poseban SQLite fajl za sesije (odvojen od glavne baze akademija.db)
+    const sessionDbPath = options.sessionDbPath || path.join(__dirname, 'db', 'sessions.db');
+    const sessionDb = options.sessionDb || new Database(sessionDbPath);
+    const sessionStore = options.sessionStore || new AppSqliteSessionStore({
+        client: sessionDb,
+        expired: {
+            clear: true,
+            intervalMs: 15 * 60 * 1000 // Čišćenje isteklih sesija na svakih 15 minuta
+        }
+    });
 
     // Podešavanje EJS šablona i foldera sa prikazima
     app.set('view engine', 'ejs');
@@ -21,6 +57,21 @@ function createApp(options = {}) {
     // Middleware za čitanje podataka iz HTML formi i JSON zahteva
     app.use(express.urlencoded({ extended: false }));
     app.use(express.json());
+
+    // Konfiguracija sesije (u sesiji se čuvaju samo userId i role, nikada heš lozinke)
+    app.use(session({
+        name: 'akademija.sid',
+        secret: process.env.SESSION_SECRET || 'dev-privremena-tajna-za-testove',
+        store: sessionStore,
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: isProduction,
+            maxAge: 2 * 60 * 60 * 1000 // Sesija traje 2 sata
+        }
+    }));
 
     // Statički fajlovi (CSS, JavaScript, slike)
     app.use(express.static(path.join(__dirname, 'public')));
