@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header style="background:#ffffff; border-bottom:1px solid #e8eaf1; padding:14px 24px; display:flex; justify-content:space-between; align-items:center;">
+        <strong>Akademija — <%= title %></strong>
+        <nav>
+            <form method="POST" action="/logout" style="margin:0;">
+                <button type="submit" class="btn-primary" style="width:auto; padding:8px 14px;">Odjavi se</button>
+            </form>
+        </nav>
+    </header>
+
+    <main style="max-width:860px; margin:32px auto; padding:24px; background:#ffffff; border:1px solid #e8eaf1; border-radius:12px;">
+        <h1><%= title %></h1>
+        <p>Uloga: <strong><%= roleLabel %></strong> (userId: <%= userId %>, role: <%= role %>)</p>
+        <p style="color:#727a91;">Privremeni prikaz panela — pun bočni meni i zaštita po ulogama stižu u koracima 2.5 i 2.6.</p>
+    </main>
+</body>
+</html>

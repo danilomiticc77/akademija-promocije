@@ -76,6 +76,24 @@ function createAuthRouter(authService, options = {}) {
         }
     });
 
+    // Odjava korisnika: uništava sesiju u bazi, briše cookie i vraća na početnu stranicu
+    router.post('/logout', (req, res, next) => {
+        const cookieName = options.sessionCookieName || 'akademija.sid';
+
+        if (!req.session) {
+            res.clearCookie(cookieName);
+            return res.redirect('/');
+        }
+
+        return req.session.destroy((err) => {
+            if (err) {
+                return next(err);
+            }
+            res.clearCookie(cookieName);
+            return res.redirect('/');
+        });
+    });
+
     return router;
 }
 
