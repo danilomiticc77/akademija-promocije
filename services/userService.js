@@ -79,6 +79,19 @@ class UserService {
     }
 
     /**
+     * Pronalazi korisnika po korisničkom imenu ili email adresi (za prijavu).
+     */
+    findAuthByIdentifier(identifier) {
+        const clean = String(identifier || '').trim();
+        if (!clean) {
+            return null;
+        }
+        return this.db
+            .prepare('SELECT * FROM users WHERE username = ? OR lower(email) = lower(?)')
+            .get(clean, clean) || null;
+    }
+
+    /**
      * Proverava da li uneta obična lozinka odgovara sačuvanom bcrypt hešu.
      */
     verifyPassword(plainPassword, passwordHash) {

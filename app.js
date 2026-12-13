@@ -78,7 +78,7 @@ function createApp(options = {}) {
 
     // Servisi i rute
     const authService = new AuthService(db);
-    app.use('/', createAuthRouter(authService));
+    app.use('/', createAuthRouter(authService, options));
     app.use('/', createPanelsRouter());
 
     return app;

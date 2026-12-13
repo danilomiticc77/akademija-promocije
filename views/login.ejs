@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-page">
+    <main class="login-wrapper">
+        <section class="login-card">
+            <div class="brand-header">
+                <div class="logo-placeholder" aria-hidden="true">AP</div>
+                <div>
+                    <h1 class="brand-title">Akademija — Promotivne aktivnosti</h1>
+                    <p class="brand-subtitle">Portal za planiranje i praćenje promocije</p>
+                </div>
+            </div>
+
+            <p class="login-description">
+                Sistem za organizaciju poseta srednjim školama, sajmova obrazovanja, dana otvorenih vrata i hakatona.
+            </p>
+
+            <% if (error) { %>
+                <div class="alert alert-error" role="alert">
+                    <%= error %>
+                </div>
+            <% } %>
+
+            <form method="POST" action="/login" class="login-form">
+                <div class="form-group">
+                    <label for="identifier">Korisničko ime ili email</label>
+                    <input
+                        type="text"
+                        id="identifier"
+                        name="identifier"
+                        value="<%= identifier %>"
+                        placeholder="npr. admin1 ili student1@akademija.test"
+                        required
+                        autocomplete="username"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Lozinka</label>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Unesite lozinku"
+                        required
+                        autocomplete="current-password"
+                    >
+                </div>
+
+                <button type="submit" class="btn-primary">Prijavi se</button>
+            </form>
+
+            <div class="login-footer-note">
+                <small>Nalog kreira administrator sistema. Zaboravljena lozinka biće dostupna u koraku 2.7.</small>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

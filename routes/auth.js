@@ -1,15 +1,79 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 
 /**
  * Kreira Express ruter za autentifikaciju (prijava, odjava, promena i reset lozinke).
  * Rute samo primaju HTTP zahtev i pozivaju AuthService — bez SQL upita u rutama.
  */
-function createAuthRouter(authService) {
+function createAuthRouter(authService, options = {}) {
     const router = express.Router();
 
-    // Privremena početna ruta dok ne implementiramo login formu u Koraku 2.3
+    // Ograničenje broja pokušaja prijave (zaštita od brute-force napada pogađanjem lozinke)
+    const loginLimiter = rateLimit({
+        windowMs: options.loginWindowMs || 15 * 60 * 1000, // 15 minuta
+        max: options.loginRateLimitMax || 10,              // Najviše 10 pokušaja po IP adresi
+        standardHeaders: true,
+        legacyHeaders: false,
+        handler: (req, res) => {
+            res.status(429).render('login', {
+                title: 'Prijava — Akademija',
+                error: 'Previše pokušaja prijave. Pokušajte ponovo za 15 minuta.',
+                identifier: req.body && req.body.identifier ? String(req.body.identifier) : ''
+            });
+        }
+    });
+
+    // Početna stranica sa brendingom Akademije i formom za prijavu
     router.get('/', (req, res) => {
-        res.status(200).send('Promotivne aktivnosti Akademije — Express server radi (Korak 2.1).');
+        if (req.session && req.session.userId) {
+            const activeUser = authService.getActiveUserById(req.session.userId);
+            if (activeUser) {
+                return res.redirect(authService.getPanelPathByRole(activeUser.role));
+            }
+        }
+
+        return res.render('login', {
+            title: 'Prijava — Akademija',
+            error: null,
+            identifier: ''
+        });
+    });
+
+    // Obrada prijave korisnika
+    router.post('/login', loginLimiter, async (req, res, next) => {
+        try {
+            const identifier = req.body && req.body.identifier ? String(req.body.identifier) : '';
+            const password = req.body && req.body.password ? String(req.body.password) : '';
+
+            const result = await authService.login(identifier, password);
+            if (!result.ok) {
+                return res.status(result.statusCode).render('login', {
+                    title: 'Prijava — Akademija',
+                    error: result.error,
+                    identifier: identifier.trim()
+                });
+            }
+
+            // Obnavljanje sesije posle uspešne prijave štiti od session fixation napada
+            req.session.regenerate((regenErr) => {
+                if (regenErr) {
+                    return next(regenErr);
+                }
+
+                // U sesiju upisujemo isključivo userId i role (nikad lozinku ili heš)
+                req.session.userId = result.user.id;
+                req.session.role = result.user.role;
+
+                req.session.save((saveErr) => {
+                    if (saveErr) {
+                        return next(saveErr);
+                    }
+                    return res.redirect(authService.getPanelPathByRole(result.user.role));
+                });
+            });
+        } catch (err) {
+            return next(err);
+        }
     });
 
     return router;
