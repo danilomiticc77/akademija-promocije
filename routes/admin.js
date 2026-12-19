@@ -218,6 +218,54 @@ function createAdminRouter({ adminDashboardService, userService }) {
         }
     });
 
+    // Stranica potvrde trajnog brisanja korisnika
+    router.get('/users/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        const summary = userService.getDeleteSummary(user.id);
+        return res.render('admin/users/delete', {
+            title: 'Potvrda brisanja korisnika',
+            activePage: 'users',
+            error: null,
+            targetUser: user,
+            summary
+        });
+    });
+
+    // Obrada trajnog brisanja korisnika (POST -> Redirect -> GET)
+    router.post('/users/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        try {
+            userService.deleteUser(user.id, req.currentUser.id);
+            req.setFlash('success', `Korisnik "${user.username}" je trajno obrisan.`);
+            return res.redirect('/admin/users');
+        } catch (err) {
+            const summary = userService.getDeleteSummary(user.id);
+            return res.status(400).render('admin/users/delete', {
+                title: 'Potvrda brisanja korisnika',
+                activePage: 'users',
+                error: err.message,
+                targetUser: user,
+                summary
+            });
+        }
+    });
+
     return router;
 }
 

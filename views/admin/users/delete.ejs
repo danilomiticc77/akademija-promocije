@@ -1,0 +1,54 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<%
+    const roleLabels = { admin: 'Administrator', professor: 'Profesor', student: 'Student' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Da li ste sigurni da želite trajno da obrišete ovaj nalog?</p>
+    </div>
+    <a href="/admin/users" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <div class="danger-box" style="margin-bottom: 18px;">
+        <strong>Važno:</strong> Blokiranje je <strong>reverzibilno</strong> (nalog možete ponovo aktivirati),
+        dok trajno brisanje <strong>nije reverzibilno</strong> i ne može se poništiti.
+    </div>
+
+    <div style="margin-bottom: 18px;">
+        <p><strong>Ime i prezime:</strong> <%= targetUser.first_name %> <%= targetUser.last_name %></p>
+        <p><strong>Korisničko ime:</strong> <%= targetUser.username %></p>
+        <p><strong>Email:</strong> <%= targetUser.email %></p>
+        <p><strong>Uloga:</strong> <span class="role-pill"><%= roleLabels[targetUser.role] || targetUser.role %></span></p>
+    </div>
+
+    <div class="notice-box" style="margin-bottom: 20px;">
+        <strong>Posledice brisanja na vezane podatke:</strong>
+        <ul style="margin: 8px 0 0 18px; padding: 0;">
+            <li>Prijave studenta (biće trajno obrisane — <code>ON DELETE CASCADE</code>): <strong><%= summary.registrationsCount %></strong></li>
+            <li>Aktivnosti gde je profesor zadužen (ostaju sa oznakom „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.activitiesAsProfessorCount %></strong></li>
+            <li>Aktivnosti koje je korisnik kreirao (ostaju sa oznakom „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.activitiesAsCreatorCount %></strong></li>
+            <li>Obaveštenja korisnika (biće obrisana — <code>ON DELETE CASCADE</code>): <strong><%= summary.notificationsCount %></strong></li>
+            <li>Poruke korisnika (ostaju anonimizovane kao „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.messagesCount %></strong></li>
+        </ul>
+    </div>
+
+    <div class="form-actions">
+        <form method="POST" action="/admin/users/<%= targetUser.id %>/delete" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-danger">Da, trajno obriši korisnika</button>
+        </form>
+        <a href="/admin/users/<%= targetUser.id %>/status" class="btn-secondary">Umesto toga blokiraj nalog</a>
+        <a href="/admin/users" class="btn-secondary">Otkaži</a>
+    </div>
+</section>
+
+<%- include('../../partials/footer') %>

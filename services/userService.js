@@ -397,11 +397,43 @@ class UserService {
     }
 
     /**
+     * Vraća pregled vezanih zapisa koji će biti obrisani ili anonimizovani
+     * pri trajnom brisanju korisnika (koristi se na ekranu potvrde).
+     */
+    getDeleteSummary(id) {
+        const userId = Number(id);
+        const registrationsCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM registrations WHERE student_id = ?')
+            .get(userId).cnt;
+        const activitiesAsProfessorCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM activities WHERE professor_id = ?')
+            .get(userId).cnt;
+        const activitiesAsCreatorCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM activities WHERE created_by = ?')
+            .get(userId).cnt;
+        const notificationsCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM notifications WHERE user_id = ?')
+            .get(userId).cnt;
+        const messagesCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM messages WHERE sender_id = ? OR recipient_id = ?')
+            .get(userId, userId).cnt;
+
+        return {
+            registrationsCount,
+            activitiesAsProfessorCount,
+            activitiesAsCreatorCount,
+            notificationsCount,
+            messagesCount
+        };
+    }
+
+    /**
      * Trajno briše korisnika iz baze uz poštovanje sigurnosnih pravila:
      * - admin ne može obrisati samog sebe
      * - ne može se obrisati poslednji aktivni administrator
      * - brisanjem studenta kaskadno se brišu prijave (ON DELETE CASCADE)
      * - brisanjem profesora/admina aktivnosti ostaju (ON DELETE SET NULL)
+     * - obaveštenja i reset tokeni se brišu (CASCADE), poruke se anonimizuju (SET NULL)
      */
     deleteUser(id, currentAdminId = null) {
         const user = this.findById(id);
@@ -417,7 +449,15 @@ class UserService {
             throw new Error('Ne može se obrisati poslednji aktivni administrator.');
         }
 
-        this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+        try {
+            this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+        } catch (err) {
+            if (err && String(err.code || '').startsWith('SQLITE_CONSTRAINT')) {
+                throw new Error('Korisnika nije moguće obrisati zbog ograničenja vezanih podataka u bazi.');
+            }
+            throw err;
+        }
+
         return { deleted: true, id: user.id };
     }
 }
