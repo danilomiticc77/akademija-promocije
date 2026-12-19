@@ -1,0 +1,100 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">
+            Korisničko ime: <strong><%= targetUser.username %></strong>
+        </p>
+    </div>
+    <a href="/admin/users" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/admin/users/<%= targetUser.id %>" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-section">
+            <h2>Osnovni i kontakt podaci</h2>
+            <p class="section-hint">Korisničko ime je stalni identifikator naloga i ne menja se.</p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="firstName">Ime *</label>
+                    <input type="text" id="firstName" name="firstName" value="<%= formData.firstName %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="lastName">Prezime *</label>
+                    <input type="text" id="lastName" name="lastName" value="<%= formData.lastName %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email adresa *</label>
+                    <input type="email" id="email" name="email" value="<%= formData.email %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Telefon</label>
+                    <input type="text" id="phone" name="phone" value="<%= formData.phone %>" placeholder="npr. 064/123-4567">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h2>Uloga, status i lozinka</h2>
+            <p class="section-hint">
+                Promena uloge je dozvoljena samo ako korisnik nema evidentiranih prijava ni dodeljenih aktivnosti.
+                Lozinku popunite samo ako želite da je promenite (u suprotnom ostavite prazno).
+            </p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="role">Uloga *</label>
+                    <select id="role" name="role" required>
+                        <option value="student" <%= formData.role === 'student' ? 'selected' : '' %>>Student</option>
+                        <option value="professor" <%= formData.role === 'professor' ? 'selected' : '' %>>Profesor</option>
+                        <option value="admin" <%= formData.role === 'admin' ? 'selected' : '' %>>Administrator</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="status">Status naloga *</label>
+                    <select id="status" name="status" required>
+                        <option value="active" <%= formData.status === 'active' ? 'selected' : '' %>>Aktivan</option>
+                        <option value="inactive" <%= formData.status === 'inactive' ? 'selected' : '' %>>Neaktivan</option>
+                        <option value="blocked" <%= formData.status === 'blocked' ? 'selected' : '' %>>Blokiran</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="studyProgramGroup">
+                    <label for="studyProgram">Studijski program *</label>
+                    <input type="text" id="studyProgram" name="studyProgram" value="<%= formData.studyProgram %>">
+                </div>
+
+                <div class="form-group" id="departmentGroup">
+                    <label for="department">Katedra *</label>
+                    <input type="text" id="department" name="department" value="<%= formData.department %>">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Nova lozinka (opciono, min. 8 karaktera)</label>
+                    <input type="password" id="password" name="password" minlength="8" autocomplete="new-password" placeholder="Ostavite prazno da zadržite staru">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline">Sačuvaj izmene</button>
+            <a href="/admin/users" class="btn-secondary">Otkaži</a>
+        </div>
+    </form>
+</section>
+
+<script src="/js/user-form.js"></script>
+<%- include('../../partials/footer') %>

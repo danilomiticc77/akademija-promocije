@@ -632,6 +632,15 @@ body {
     flex-wrap: wrap;
 }
 
+.notice-box {
+    background: var(--primary-soft);
+    color: var(--ink);
+    border: 1px solid #d7d2ff;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 14px;
+}
+
 @media (max-width: 768px) {
     .form-grid {
         grid-template-columns: 1fr;

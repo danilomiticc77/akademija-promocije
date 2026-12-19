@@ -1,0 +1,54 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<%
+    const statusLabels = { active: 'Aktivan', inactive: 'Neaktivan', blocked: 'Blokiran' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">
+            Korisnik: <strong><%= targetUser.first_name %> <%= targetUser.last_name %></strong> (<%= targetUser.username %>)
+        </p>
+    </div>
+    <a href="/admin/users" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <p style="margin-bottom: 16px;">
+        Trenutni status:
+        <span class="status-badge status-<%= targetUser.status %>">
+            <%= statusLabels[targetUser.status] || targetUser.status %>
+        </span>
+    </p>
+
+    <div class="notice-box" style="margin-bottom: 20px;">
+        <strong>Napomena:</strong> Blokiranje i deaktivacija su <strong>reverzibilne</strong> mere — nalog i svi vezani podaci ostaju sačuvani.
+        Blokiran ili deaktiviran korisnik gubi pristup već pri sledećem zahtevu (aktivna sesija se automatski poništava).
+    </div>
+
+    <form method="POST" action="/admin/users/<%= targetUser.id %>/status" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-group" style="max-width: 320px;">
+            <label for="status">Izaberite novi status</label>
+            <select id="status" name="status" required>
+                <option value="active" <%= selectedStatus === 'active' ? 'selected' : '' %>>Aktivan (pristup dozvoljen)</option>
+                <option value="inactive" <%= selectedStatus === 'inactive' ? 'selected' : '' %>>Neaktivan (privremeno isključen)</option>
+                <option value="blocked" <%= selectedStatus === 'blocked' ? 'selected' : '' %>>Blokiran (pristup zabranjen)</option>
+            </select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline">Potvrdi promenu statusa</button>
+            <a href="/admin/users" class="btn-secondary">Otkaži</a>
+        </div>
+    </form>
+</section>
+
+<%- include('../../partials/footer') %>

@@ -98,6 +98,126 @@ function createAdminRouter({ adminDashboardService, userService }) {
         }
     });
 
+    // Forma za izmenu postojećeg korisnika
+    router.get('/users/:id/edit', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        return res.render('admin/users/edit', {
+            title: 'Izmena korisnika',
+            activePage: 'users',
+            error: null,
+            targetUser: user,
+            formData: {
+                firstName: user.first_name,
+                lastName: user.last_name,
+                email: user.email,
+                phone: user.phone || '',
+                role: user.role,
+                status: user.status,
+                studyProgram: user.study_program || '',
+                department: user.department || ''
+            }
+        });
+    });
+
+    // Obrada izmene korisnika (POST -> Redirect -> GET)
+    router.post('/users/:id', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        const body = req.body || {};
+        const formData = {
+            firstName: cleanText(body.firstName),
+            lastName: cleanText(body.lastName),
+            email: cleanText(body.email),
+            phone: cleanText(body.phone),
+            role: cleanText(body.role) || user.role,
+            status: cleanText(body.status) || user.status,
+            studyProgram: cleanText(body.studyProgram),
+            department: cleanText(body.department)
+        };
+
+        try {
+            const updated = userService.updateUser(
+                user.id,
+                { ...formData, password: body.password || '' },
+                { currentAdminId: req.currentUser.id, requireRoleDetails: true }
+            );
+            req.setFlash('success', `Podaci za korisnika "${updated.username}" su uspešno ažurirani.`);
+            return res.redirect('/admin/users');
+        } catch (err) {
+            return res.status(400).render('admin/users/edit', {
+                title: 'Izmena korisnika',
+                activePage: 'users',
+                error: err.message,
+                targetUser: user,
+                formData
+            });
+        }
+    });
+
+    // Stranica potvrde promene statusa (active / inactive / blocked)
+    router.get('/users/:id/status', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        return res.render('admin/users/status', {
+            title: 'Promena statusa naloga',
+            activePage: 'users',
+            error: null,
+            targetUser: user,
+            selectedStatus: user.status === 'blocked' ? 'active' : 'blocked'
+        });
+    });
+
+    // Obrada promene statusa korisnika (POST -> Redirect -> GET)
+    router.post('/users/:id/status', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const user = userService.findById(req.params.id);
+        if (!user) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        const newStatus = cleanText(req.body && req.body.status);
+        const statusLabels = { active: 'aktivan', inactive: 'neaktivan', blocked: 'blokiran' };
+
+        try {
+            const updated = userService.changeStatus(user.id, newStatus, req.currentUser.id);
+            req.setFlash('success', `Status korisnika "${updated.username}" je promenjen u: ${statusLabels[updated.status]}.`);
+            return res.redirect('/admin/users');
+        } catch (err) {
+            return res.status(400).render('admin/users/status', {
+                title: 'Promena statusa naloga',
+                activePage: 'users',
+                error: err.message,
+                targetUser: user,
+                selectedStatus: newStatus || user.status
+            });
+        }
+    });
+
     return router;
 }
 

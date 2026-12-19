@@ -32,6 +32,19 @@ class UserService {
     }
 
     /**
+     * Pomoćna metoda koja broji vezane prijave i aktivnosti korisnika (za proveru promene uloge).
+     */
+    _countUserDependencies(userId) {
+        const registrationsCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM registrations WHERE student_id = ?')
+            .get(Number(userId)).cnt;
+        const activitiesCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM activities WHERE professor_id = ?')
+            .get(Number(userId)).cnt;
+        return { registrationsCount, activitiesCount };
+    }
+
+    /**
      * Pomoćna metoda za čitanje jedinstvenih grešaka iz baze ili proveru duplikata.
      */
     _ensureUniqueUsernameAndEmail(username, email, excludeUserId = null) {
@@ -250,9 +263,13 @@ class UserService {
     }
 
     /**
-     * Menja osnovne podatke korisnika (i lozinku ako je prosleđena nova).
+     * Menja podatke korisnika (i lozinku samo ako je uneta nova).
+     * Primenjuje zaštitna pravila za administratore i promenu uloge.
      */
-    updateUser(id, data) {
+    updateUser(id, data, options = {}) {
+        const currentAdminId = options.currentAdminId !== undefined ? options.currentAdminId : null;
+        const requireRoleDetails = Boolean(options.requireRoleDetails);
+
         const existing = this.findById(id);
         if (!existing) {
             throw new Error('Korisnik nije pronađen.');
@@ -262,38 +279,92 @@ class UserService {
         const lastName = data.lastName !== undefined ? String(data.lastName).trim() : existing.last_name;
         const email = data.email !== undefined ? String(data.email).trim().toLowerCase() : existing.email;
         const phone = data.phone !== undefined ? (data.phone ? String(data.phone).trim() : null) : existing.phone;
-        const studyProgram = existing.role === 'student'
-            ? (data.studyProgram !== undefined ? (data.studyProgram ? String(data.studyProgram).trim() : null) : existing.study_program)
-            : null;
-        const department = existing.role === 'professor'
-            ? (data.department !== undefined ? (data.department ? String(data.department).trim() : null) : existing.department)
-            : null;
+        const role = data.role !== undefined ? String(data.role).trim() : existing.role;
+        const status = data.status !== undefined ? String(data.status).trim() : existing.status;
 
         if (!firstName || !lastName || !email) {
             throw new Error('Ime, prezime i email ne mogu biti prazni.');
+        }
+        if (!isValidEmail(email)) {
+            throw new Error('Unesite ispravnu email adresu.');
+        }
+        if (!isValidPhone(phone)) {
+            throw new Error('Broj telefona nije u ispravnom formatu (unesite 6–15 cifara).');
+        }
+        if (!ALLOWED_ROLES.includes(role)) {
+            throw new Error('Neispravna uloga korisnika.');
+        }
+        if (!ALLOWED_STATUSES.includes(status)) {
+            throw new Error('Neispravan status korisnika.');
+        }
+
+        // Zaštita sopstvenog administratorskog naloga
+        if (currentAdminId !== null && existing.id === Number(currentAdminId)) {
+            if (existing.role === 'admin' && role !== 'admin') {
+                throw new Error('Administrator ne može samom sebi da ukloni ulogu administratora.');
+            }
+            if (existing.role === 'admin' && status !== 'active') {
+                throw new Error('Administrator ne može da deaktivira ili blokira samog sebe.');
+            }
+        }
+
+        // Zaštita poslednjeg aktivnog administratora
+        if (existing.role === 'admin' && existing.status === 'active') {
+            if ((role !== 'admin' || status !== 'active') && this._countActiveAdmins() <= 1) {
+                throw new Error('Ne može se ukloniti status ili uloga poslednjem aktivnom administratoru.');
+            }
+        }
+
+        // Pravilo promene uloge: dozvoljeno samo ako korisnik nema vezanih prijava ili aktivnosti
+        if (role !== existing.role) {
+            const deps = this._countUserDependencies(existing.id);
+            if (existing.role === 'student' && deps.registrationsCount > 0) {
+                throw new Error(
+                    `Promena uloge nije dozvoljena: student ima ${deps.registrationsCount} evidentiranih prijava.`
+                );
+            }
+            if (existing.role === 'professor' && deps.activitiesCount > 0) {
+                throw new Error(
+                    `Promena uloge nije dozvoljena: profesor je zadužen za ${deps.activitiesCount} aktivnosti.`
+                );
+            }
+        }
+
+        const studyProgram = role === 'student'
+            ? (data.studyProgram !== undefined ? (data.studyProgram ? String(data.studyProgram).trim() : null) : existing.study_program)
+            : null;
+        const department = role === 'professor'
+            ? (data.department !== undefined ? (data.department ? String(data.department).trim() : null) : existing.department)
+            : null;
+
+        if (requireRoleDetails && role === 'student' && !studyProgram) {
+            throw new Error('Studijski program je obavezan za studenta.');
+        }
+        if (requireRoleDetails && role === 'professor' && !department) {
+            throw new Error('Katedra je obavezna za profesora.');
         }
 
         this._ensureUniqueUsernameAndEmail(existing.username, email, existing.id);
 
         if (data.password && String(data.password).trim() !== '') {
             const newPassword = String(data.password);
-            if (newPassword.length < 6) {
-                throw new Error('Nova lozinka mora imati najmanje 6 karaktera.');
+            if (newPassword.length < 8) {
+                throw new Error('Nova lozinka mora imati najmanje 8 karaktera.');
             }
             const newHash = bcrypt.hashSync(newPassword, SALT_ROUNDS);
             this.db.prepare(`
                 UPDATE users
                 SET first_name = ?, last_name = ?, email = ?, phone = ?,
-                    study_program = ?, department = ?, password_hash = ?
+                    role = ?, status = ?, study_program = ?, department = ?, password_hash = ?
                 WHERE id = ?
-            `).run(firstName, lastName, email, phone, studyProgram, department, newHash, existing.id);
+            `).run(firstName, lastName, email, phone, role, status, studyProgram, department, newHash, existing.id);
         } else {
             this.db.prepare(`
                 UPDATE users
                 SET first_name = ?, last_name = ?, email = ?, phone = ?,
-                    study_program = ?, department = ?
+                    role = ?, status = ?, study_program = ?, department = ?
                 WHERE id = ?
-            `).run(firstName, lastName, email, phone, studyProgram, department, existing.id);
+            `).run(firstName, lastName, email, phone, role, status, studyProgram, department, existing.id);
         }
 
         return this.findById(existing.id);
