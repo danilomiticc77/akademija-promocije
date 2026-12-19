@@ -1,0 +1,119 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<%
+    const roleLabels = { admin: 'Administrator', professor: 'Profesor', student: 'Student' };
+    const statusLabels = { active: 'Aktivan', inactive: 'Neaktivan', blocked: 'Blokiran' };
+    const regStatusLabels = { registered: 'Prijavljen', cancelled: 'Otkazano', removed: 'Uklonjen' };
+    const actStatusLabels = { planned: 'Planirana', completed: 'Završena', cancelled: 'Otkazana' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= targetUser.first_name %> <%= targetUser.last_name %></h1>
+        <p class="welcome-text">
+            <span class="role-pill"><%= roleLabels[targetUser.role] || targetUser.role %></span>
+            <span class="status-badge status-<%= targetUser.status %>" style="margin-left: 6px;">
+                <%= statusLabels[targetUser.status] || targetUser.status %>
+            </span>
+        </p>
+    </div>
+    <div class="form-actions">
+        <a href="/admin/users/<%= targetUser.id %>/edit" class="btn-primary btn-inline">Izmeni</a>
+        <a href="/admin/users/<%= targetUser.id %>/status" class="btn-secondary">Status</a>
+        <a href="/admin/users/<%= targetUser.id %>/delete" class="btn-secondary action-danger">Obriši</a>
+        <a href="/admin/users" class="btn-secondary">Nazad</a>
+    </div>
+</section>
+
+<section class="panel-card" style="margin-bottom: 20px;">
+    <h2>Osnovni podaci</h2>
+    <div class="profile-grid">
+        <div><strong>Korisničko ime:</strong> <%= targetUser.username %></div>
+        <div><strong>Email:</strong> <%= targetUser.email %></div>
+        <div><strong>Telefon:</strong> <%= targetUser.phone || 'Nije unet' %></div>
+        <div><strong>Datum kreiranja:</strong> <%= String(targetUser.created_at || '').slice(0, 10) %></div>
+        <% if (targetUser.role === 'student') { %>
+            <div><strong>Studijski program:</strong> <%= targetUser.study_program || 'Nije naveden' %></div>
+        <% } %>
+        <% if (targetUser.role === 'professor') { %>
+            <div><strong>Katedra:</strong> <%= targetUser.department || 'Nije navedena' %></div>
+        <% } %>
+    </div>
+</section>
+
+<% if (targetUser.role === 'student') { %>
+    <section class="panel-card table-card">
+        <div class="card-section-header">
+            <h2>Evidencija prijava studenta (<%= registrations.length %>)</h2>
+        </div>
+        <% if (registrations.length === 0) { %>
+            <p style="padding: 20px 24px;">Student nema evidentiranih prijava.</p>
+        <% } else { %>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Aktivnost</th>
+                            <th>Datum</th>
+                            <th>Termin</th>
+                            <th>Status prijave</th>
+                            <th>Razlog otkazivanja / uklanjanja</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% for (const r of registrations) { %>
+                            <tr>
+                                <td><strong><%= r.activity_title %></strong></td>
+                                <td><%= r.activity_date %></td>
+                                <td><%= r.start_time %>–<%= r.end_time %></td>
+                                <td>
+                                    <span class="status-badge status-<%= r.status === 'registered' ? 'active' : 'inactive' %>">
+                                        <%= regStatusLabels[r.status] || r.status %>
+                                    </span>
+                                </td>
+                                <td><%= r.reason || '—' %></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        <% } %>
+    </section>
+<% } %>
+
+<% if (targetUser.role === 'professor') { %>
+    <section class="panel-card table-card">
+        <div class="card-section-header">
+            <h2>Dodeljene aktivnosti profesora (<%= activities.length %>)</h2>
+        </div>
+        <% if (activities.length === 0) { %>
+            <p style="padding: 20px 24px;">Profesor trenutno nema dodeljenih aktivnosti.</p>
+        <% } else { %>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Naziv aktivnosti</th>
+                            <th>Datum</th>
+                            <th>Status</th>
+                            <th>Prijavljenih studenata</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% for (const a of activities) { %>
+                            <tr>
+                                <td><strong><%= a.title %></strong></td>
+                                <td><%= a.activity_date %></td>
+                                <td><%= actStatusLabels[a.status] || a.status %></td>
+                                <td><%= a.registered_count %></td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        <% } %>
+    </section>
+<% } %>
+
+<%- include('../../partials/footer') %>

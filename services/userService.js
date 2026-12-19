@@ -460,6 +460,91 @@ class UserService {
 
         return { deleted: true, id: user.id };
     }
+
+    /**
+     * Vraća listu profesora sa brojem dodeljenih aktivnosti (bez password_hash).
+     */
+    listProfessors() {
+        return this.db.prepare(`
+            SELECT
+                u.id, u.first_name, u.last_name, u.username, u.email, u.phone,
+                u.status, u.department, u.created_at,
+                (SELECT COUNT(*) FROM activities a WHERE a.professor_id = u.id) AS activities_count
+            FROM users u
+            WHERE u.role = 'professor'
+            ORDER BY u.last_name ASC, u.first_name ASC
+        `).all();
+    }
+
+    /**
+     * Vraća listu studenata sa brojem aktivnih prijava (bez password_hash).
+     */
+    listStudents() {
+        return this.db.prepare(`
+            SELECT
+                u.id, u.first_name, u.last_name, u.username, u.email, u.phone,
+                u.status, u.study_program, u.created_at,
+                (SELECT COUNT(*) FROM registrations r WHERE r.student_id = u.id AND r.status = 'registered') AS active_registrations_count
+            FROM users u
+            WHERE u.role = 'student'
+            ORDER BY u.last_name ASC, u.first_name ASC
+        `).all();
+    }
+
+    /**
+     * Vraća kompletan profil korisnika (bez password_hash) sa evidencijom prijava/aktivnosti.
+     */
+    getUserProfile(id) {
+        const user = this.findById(id);
+        if (!user) {
+            return null;
+        }
+
+        let registrations = [];
+        let activities = [];
+
+        if (user.role === 'student') {
+            registrations = this.db.prepare(`
+                SELECT
+                    r.id AS registration_id,
+                    r.status,
+                    r.reason,
+                    r.registered_at,
+                    a.id AS activity_id,
+                    a.title AS activity_title,
+                    a.activity_date,
+                    a.status AS activity_status,
+                    ts.start_time,
+                    ts.end_time
+                FROM registrations r
+                JOIN time_slots ts ON ts.id = r.slot_id
+                JOIN activities a ON a.id = ts.activity_id
+                WHERE r.student_id = ?
+                ORDER BY a.activity_date DESC, ts.start_time ASC
+            `).all(user.id);
+        }
+
+        if (user.role === 'professor') {
+            activities = this.db.prepare(`
+                SELECT
+                    a.id,
+                    a.title,
+                    a.activity_date,
+                    a.status,
+                    COALESCE((
+                        SELECT COUNT(*)
+                        FROM registrations r
+                        JOIN time_slots ts ON ts.id = r.slot_id
+                        WHERE ts.activity_id = a.id AND r.status = 'registered'
+                    ), 0) AS registered_count
+                FROM activities a
+                WHERE a.professor_id = ?
+                ORDER BY a.activity_date DESC
+            `).all(user.id);
+        }
+
+        return { user, registrations, activities };
+    }
 }
 
 module.exports = UserService;

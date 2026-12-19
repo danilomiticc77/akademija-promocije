@@ -266,6 +266,46 @@ function createAdminRouter({ adminDashboardService, userService }) {
         }
     });
 
+    // Detalj profila korisnika i evidencija prijava / aktivnosti (bez password_hash)
+    router.get('/users/:id', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const profile = userService.getUserProfile(req.params.id);
+        if (!profile) {
+            return res.status(404).render('errors/404', { title: '404 — Korisnik nije pronađen' });
+        }
+
+        return res.render('admin/users/show', {
+            title: `${profile.user.first_name} ${profile.user.last_name}`,
+            activePage: profile.user.role === 'professor' ? 'professors' : (profile.user.role === 'student' ? 'students' : 'users'),
+            targetUser: profile.user,
+            registrations: profile.registrations,
+            activities: profile.activities
+        });
+    });
+
+    // Lista svih profesora
+    router.get('/professors', (req, res) => {
+        const professors = userService.listProfessors();
+        return res.render('admin/professors', {
+            title: 'Profesori',
+            activePage: 'professors',
+            professors
+        });
+    });
+
+    // Lista svih studenata
+    router.get('/students', (req, res) => {
+        const students = userService.listStudents();
+        return res.render('admin/students', {
+            title: 'Studenti',
+            activePage: 'students',
+            students
+        });
+    });
+
     return router;
 }
 

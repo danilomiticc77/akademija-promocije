@@ -19,8 +19,8 @@
     <% } %>
 
     <div class="danger-box" style="margin-bottom: 18px;">
-        <strong>Važno:</strong> Blokiranje je <strong>reverzibilno</strong> (nalog možete ponovo aktivirati),
-        dok trajno brisanje <strong>nije reverzibilno</strong> i ne može se poništiti.
+        <strong>Važno:</strong> Blokiranje je <strong>privremeno</strong> (nalog možete ponovo aktivirati),
+        dok trajno brisanje <strong>ne može da se poništi</strong>.
     </div>
 
     <div style="margin-bottom: 18px;">
@@ -31,13 +31,19 @@
     </div>
 
     <div class="notice-box" style="margin-bottom: 20px;">
-        <strong>Posledice brisanja na vezane podatke:</strong>
+        <strong>Šta će se desiti ako obrišete ovaj nalog:</strong>
         <ul style="margin: 8px 0 0 18px; padding: 0;">
-            <li>Prijave studenta (biće trajno obrisane — <code>ON DELETE CASCADE</code>): <strong><%= summary.registrationsCount %></strong></li>
-            <li>Aktivnosti gde je profesor zadužen (ostaju sa oznakom „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.activitiesAsProfessorCount %></strong></li>
-            <li>Aktivnosti koje je korisnik kreirao (ostaju sa oznakom „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.activitiesAsCreatorCount %></strong></li>
-            <li>Obaveštenja korisnika (biće obrisana — <code>ON DELETE CASCADE</code>): <strong><%= summary.notificationsCount %></strong></li>
-            <li>Poruke korisnika (ostaju anonimizovane kao „Obrisan korisnik“ — <code>ON DELETE SET NULL</code>): <strong><%= summary.messagesCount %></strong></li>
+            <% if (targetUser.role === 'student') { %>
+                <li>Prijave ovog studenta (<strong><%= summary.registrationsCount %></strong>) biće trajno obrisane.</li>
+            <% } %>
+            <% if (targetUser.role === 'professor') { %>
+                <li>Aktivnosti za koje je zadužen (<strong><%= summary.activitiesAsProfessorCount %></strong>) ostaju sačuvane, a umesto imena pisaće „Obrisan korisnik“.</li>
+            <% } %>
+            <% if (targetUser.role === 'admin' || summary.activitiesAsCreatorCount > 0) { %>
+                <li>Aktivnosti koje je kreirao (<strong><%= summary.activitiesAsCreatorCount %></strong>) ostaju sačuvane, a umesto imena pisaće „Obrisan korisnik“.</li>
+            <% } %>
+            <li>Obaveštenja korisnika (<strong><%= summary.notificationsCount %></strong>) biće obrisana.</li>
+            <li>Poruke korisnika (<strong><%= summary.messagesCount %></strong>) ostaju sačuvane, ali bez njegovog imena („Obrisan korisnik“).</li>
         </ul>
     </div>
 

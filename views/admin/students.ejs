@@ -1,0 +1,58 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<%
+    const statusLabels = { active: 'Aktivan', inactive: 'Neaktivan', blocked: 'Blokiran' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Ukupno studenata: <strong><%= students.length %></strong></p>
+    </div>
+    <a href="/admin/users/new" class="btn-primary btn-inline">Dodaj novog korisnika</a>
+</section>
+
+<section class="panel-card table-card">
+    <% if (students.length === 0) { %>
+        <p>Trenutno nema studenata u sistemu.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ime i prezime</th>
+                        <th>Korisničko ime</th>
+                        <th>Email</th>
+                        <th>Studijski program</th>
+                        <th>Aktivne prijave</th>
+                        <th>Status</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const s of students) { %>
+                        <tr>
+                            <td><strong><%= s.first_name %> <%= s.last_name %></strong></td>
+                            <td><%= s.username %></td>
+                            <td><%= s.email %></td>
+                            <td><%= s.study_program || '—' %></td>
+                            <td><%= s.active_registrations_count %></td>
+                            <td>
+                                <span class="status-badge status-<%= s.status %>">
+                                    <%= statusLabels[s.status] || s.status %>
+                                </span>
+                            </td>
+                            <td class="actions-cell">
+                                <a href="/admin/users/<%= s.id %>" class="action-link">Pregled</a>
+                                <a href="/admin/users/<%= s.id %>/edit" class="action-link">Izmeni</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>
