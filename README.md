@@ -8,7 +8,7 @@ Fakultetski projekat iz predmeta **Serverske tehnologije** i **Programski alati 
 - **Baza podataka:** SQLite (`better-sqlite3`, fajl `db/akademija.db`)
 - **Sesije:** `express-session` + `better-sqlite3-session-store` (fajl `db/sessions.db`)
 - **Šabloni:** EJS (`views/`), statički resursi (`public/`)
-- **Bezbednost:** `bcrypt`, `express-rate-limit`, `dotenv`
+- **Bezbednost:** `bcrypt`, CSRF tokeni u sesiji, `express-rate-limit`, `dotenv`
 - **Testovi:** ugrađeni `node --test` i `supertest`
 
 ## Podešavanje i pokretanje
@@ -19,22 +19,25 @@ Fakultetski projekat iz predmeta **Serverske tehnologije** i **Programski alati 
    ```
 
 2. **Podešavanje okruženja (`.env`):**
-   Napravi kopiju fajla `.env.example` pod nazivom `.env` i upiši dug nasumičan string za `SESSION_SECRET`:
    ```bash
    # Windows PowerShell
    Copy-Item .env.example .env
    ```
-   *(Fajl `.env` je u `.gitignore` i ne šalje se na GitHub.)*
+   U `.env` upiši dug nasumičan string za `SESSION_SECRET`. *(Fajl `.env` je u `.gitignore`.)*
 
 3. **Punjenje baze testnim podacima:**
    ```bash
    npm run seed
    ```
-   *(Briše stare podatke i ubacuje 37 izmišljenih korisnika, lokacije, 10 aktivnosti, termine i prijave.)*
+   *(Briše stare podatke i ubacuje 37 izmišljenih korisnika, 6 lokacija, 10 aktivnosti, 13 termina i 70 prijava.)*
 
 4. **Pokretanje aplikacije:**
    ```bash
+   # Standardno pokretanje
    npm start
+
+   # Razvojno pokretanje (automatski restartuje server pri izmeni .js fajlova)
+   npm run dev
    ```
    Aplikacija je dostupna na adresi: `http://localhost:3000`
 
@@ -42,6 +45,7 @@ Fakultetski projekat iz predmeta **Serverske tehnologije** i **Programski alati 
    ```bash
    npm test
    ```
+   *(Trenutno 40 testova u 4 paketa: `user`, `auth`, `admin`, `activities`.)*
 
 ## Testni nalozi (izmišljeni podaci)
 
