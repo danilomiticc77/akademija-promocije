@@ -3,6 +3,7 @@
 
 <%
     const statusLabels = { planned: 'Planirana', completed: 'Završena', cancelled: 'Otkazana' };
+    const regStatusLabels = { registered: 'Prijavljen', cancelled: 'Otkazano', removed: 'Uklonjen' };
 %>
 
 <section class="page-header page-header-row">
@@ -20,7 +21,7 @@
         <% if (activity.status === 'planned') { %>
             <a href="/admin/activities/<%= activity.id %>/cancel" class="btn-secondary action-danger">Otkaži</a>
         <% } %>
-        <a href="/admin/activities" class="btn-secondary">Nazad na listu</a>
+        <a href="<%= activity.status === 'completed' ? '/admin/completed' : '/admin/activities' %>" class="btn-secondary">Nazad</a>
     </div>
 </section>
 
@@ -35,6 +36,11 @@
     </div>
     <% if (activity.description) { %>
         <p style="margin-top: 12px;"><%= activity.description %></p>
+    <% } %>
+    <% if (activity.status === 'completed') { %>
+        <div class="notice-box" style="margin-top: 14px;">
+            <strong>Rezultat i napomene:</strong> <%= activity.result_notes || 'Nema unetih napomena.' %>
+        </div>
     <% } %>
 </section>
 
@@ -54,7 +60,9 @@
                         <th>Kapacitet</th>
                         <th>Prijavljeno</th>
                         <th>Slobodna mesta</th>
-                        <th>Akcije</th>
+                        <% if (activity.status !== 'completed') { %>
+                            <th>Akcije</th>
+                        <% } %>
                     </tr>
                 </thead>
                 <tbody>
@@ -69,10 +77,12 @@
                                     <%= slot.available_spots %>
                                 </span>
                             </td>
-                            <td class="actions-cell">
-                                <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/edit" class="action-link">Izmeni</a>
-                                <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/delete" class="action-link action-danger">Obriši</a>
-                            </td>
+                            <% if (activity.status !== 'completed') { %>
+                                <td class="actions-cell">
+                                    <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/edit" class="action-link">Izmeni</a>
+                                    <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/delete" class="action-link action-danger">Obriši</a>
+                                </td>
+                            <% } %>
                         </tr>
                     <% } %>
                 </tbody>
@@ -82,7 +92,7 @@
 </section>
 
 <% if (activity.status !== 'completed') { %>
-    <section class="panel-card form-card">
+    <section class="panel-card form-card" style="margin-bottom: 20px;">
         <h2>Dodaj novi termin</h2>
         <p class="section-hint">Vreme početka mora biti pre kraja, a kapacitet ceo broj veći od 0.</p>
 
@@ -112,6 +122,146 @@
 
             <div class="form-actions">
                 <button type="submit" class="btn-primary btn-inline">Dodaj termin</button>
+            </div>
+        </form>
+    </section>
+<% } %>
+
+<section class="panel-card table-card" style="margin-bottom: 20px;">
+    <div class="card-section-header">
+        <h2>Učesnici po terminima (<%= participants.length %>)</h2>
+    </div>
+    <% if (participants.length === 0) { %>
+        <p style="padding: 20px 24px;">Trenutno nema prijavljenih učesnika.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Termin</th>
+                        <th>Student</th>
+                        <th>Studijski program</th>
+                        <th>Status prijave</th>
+                        <th>Datum prijave</th>
+                        <% if (activity.status === 'completed') { %>
+                            <th>Potvrda učešća</th>
+                            <th>Povratna informacija</th>
+                        <% } %>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const p of participants) { %>
+                        <tr>
+                            <td><%= p.start_time %>–<%= p.end_time %></td>
+                            <td>
+                                <a href="/admin/users/<%= p.student_id %>" class="action-link"><strong><%= p.student_name %></strong></a>
+                            </td>
+                            <td><%= p.study_program || '—' %></td>
+                            <td>
+                                <span class="status-badge status-<%= p.registration_status === 'registered' ? 'active' : 'inactive' %>">
+                                    <%= regStatusLabels[p.registration_status] || p.registration_status %>
+                                </span>
+                            </td>
+                            <td><%= String(p.registered_at || '').slice(0, 10) %></td>
+                            <% if (activity.status === 'completed') { %>
+                                <td><%= p.feedback_confirmed ? (p.feedback_confirmed === 'da' ? 'Potvrđeno' : 'Nije učestvovao') : 'Nije uneto' %></td>
+                                <td><%= p.feedback_comment || '—' %></td>
+                            <% } %>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<section class="panel-card table-card" style="margin-bottom: 20px;">
+    <div class="card-section-header">
+        <h2>Troškovi aktivnosti</h2>
+    </div>
+
+    <div style="padding: 16px 20px; border-bottom: 1px solid var(--line);">
+        <div class="profile-grid" style="margin-top: 0;">
+            <div><strong>Predviđeni trošak:</strong> <%= Number(activity.planned_cost).toLocaleString('sr-RS') %> RSD</div>
+            <div><strong>Stvarni trošak:</strong> <%= Number(totalActualCost).toLocaleString('sr-RS') %> RSD</div>
+            <div>
+                <strong>Razlika (plan − stvarno):</strong>
+                <span class="status-badge status-<%= costDifference >= 0 ? 'active' : 'blocked' %>">
+                    <%= Number(costDifference).toLocaleString('sr-RS') %> RSD
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <% if (expenses.length === 0) { %>
+        <p style="padding: 16px 20px;">Još nema unetih stvarnih troškova.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Opis troška</th>
+                        <th>Iznos</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const exp of expenses) { %>
+                        <tr>
+                            <td><%= exp.description %></td>
+                            <td><strong><%= Number(exp.amount).toLocaleString('sr-RS') %> RSD</strong></td>
+                            <td>
+                                <form method="POST" action="/admin/activities/<%= activity.id %>/expenses/<%= exp.id %>/delete" style="margin: 0;">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="action-link action-danger" style="border: 0; background: none; padding: 0; cursor: pointer;">Obriši</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+
+    <div style="padding: 20px; border-top: 1px solid var(--line);">
+        <h3 style="margin: 0 0 12px; font-size: 15px;">Dodaj stavku troška</h3>
+        <% if (expenseError) { %>
+            <div class="alert-error" role="alert"><%= expenseError %></div>
+        <% } %>
+        <form method="POST" action="/admin/activities/<%= activity.id %>/expenses" class="filter-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="filter-field filter-search">
+                <label for="expenseDescription">Opis *</label>
+                <input type="text" id="expenseDescription" name="description" value="<%= expenseForm.description %>" placeholder="npr. Štampanje brošura" required>
+            </div>
+            <div class="filter-field">
+                <label for="expenseAmount">Iznos (RSD) *</label>
+                <input type="number" id="expenseAmount" name="amount" min="0" step="0.01" value="<%= expenseForm.amount %>" required>
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn-primary btn-inline">Dodaj trošak</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<% if (activity.status === 'planned') { %>
+    <section class="panel-card form-card">
+        <h2>Označi aktivnost kao završenu</h2>
+        <p class="section-hint">Aktivnost može biti označena kao završena tek nakon što datum održavanja prođe.</p>
+
+        <% if (completeError) { %>
+            <div class="alert-error" role="alert"><%= completeError %></div>
+        <% } %>
+
+        <form method="POST" action="/admin/activities/<%= activity.id %>/complete" class="structured-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-group">
+                <label for="resultNotes">Rezultat i napomene</label>
+                <textarea id="resultNotes" name="resultNotes" rows="3" placeholder="npr. Odziv maturanata, broj zainteresovanih, utisci..."><%= resultNotesInput %></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary btn-inline">Označi kao završenu</button>
             </div>
         </form>
     </section>

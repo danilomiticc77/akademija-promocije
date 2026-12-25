@@ -689,7 +689,42 @@ function createAdminRouter({ adminDashboardService, userService, locationService
         }
     });
 
-    // --- DETALJ AKTIVNOSTI, TERMINI I BROJ MESTA ---
+    // --- ZAVRŠENE AKTIVNOSTI ---
+
+    router.get('/completed', (req, res) => {
+        const activities = activityService.listActivities({ status: 'completed' });
+        return res.render('admin/completed', {
+            title: 'Završene aktivnosti',
+            activePage: 'completed',
+            activities
+        });
+    });
+
+    // --- DETALJ AKTIVNOSTI, TERMINI, UČESNICI, ZAVRŠETAK I TROŠKOVI ---
+
+    function renderActivityDetail(res, activity, extras = {}, statusCode = 200) {
+        const slots = activityService.listSlotsForActivity(activity.id);
+        const participants = activityService.listParticipantsByActivity(activity.id);
+        const { items: expenses, totalActualCost } = activityService.listExpensesForActivity(activity.id);
+        const costDifference = Number(activity.planned_cost || 0) - totalActualCost;
+
+        return res.status(statusCode).render('admin/activities/show', {
+            title: activity.title,
+            activePage: activity.status === 'completed' ? 'completed' : 'activities',
+            activity,
+            slots,
+            participants,
+            expenses,
+            totalActualCost,
+            costDifference,
+            slotError: extras.slotError || null,
+            slotForm: extras.slotForm || { startTime: '10:00', endTime: '12:00', capacity: '10' },
+            completeError: extras.completeError || null,
+            resultNotesInput: extras.resultNotesInput !== undefined ? extras.resultNotesInput : (activity.result_notes || ''),
+            expenseError: extras.expenseError || null,
+            expenseForm: extras.expenseForm || { description: '', amount: '' }
+        });
+    }
 
     router.get('/activities/:id', (req, res) => {
         if (!isPositiveInt(req.params.id)) {
@@ -701,15 +736,76 @@ function createAdminRouter({ adminDashboardService, userService, locationService
             return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
         }
 
-        const slots = activityService.listSlotsForActivity(activity.id);
-        return res.render('admin/activities/show', {
-            title: activity.title,
-            activePage: activity.status === 'completed' ? 'completed' : 'activities',
-            activity,
-            slots,
-            slotError: null,
-            slotForm: { startTime: '10:00', endTime: '12:00', capacity: '10' }
-        });
+        return renderActivityDetail(res, activity);
+    });
+
+    router.post('/activities/:id/complete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const resultNotes = cleanText(req.body && req.body.resultNotes);
+        try {
+            activityService.completeActivity(activity.id, resultNotes);
+            req.setFlash('success', `Aktivnost "${activity.title}" je označena kao završena.`);
+            return res.redirect(`/admin/activities/${activity.id}`);
+        } catch (err) {
+            return renderActivityDetail(res, activity, {
+                completeError: err.message,
+                resultNotesInput: resultNotes
+            }, 400);
+        }
+    });
+
+    router.post('/activities/:id/expenses', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const expenseForm = {
+            description: cleanText(req.body && req.body.description),
+            amount: cleanText(req.body && req.body.amount)
+        };
+
+        try {
+            activityService.addExpense(activity.id, expenseForm);
+            req.setFlash('success', 'Stavka troška je uspešno dodata.');
+            return res.redirect(`/admin/activities/${activity.id}`);
+        } catch (err) {
+            return renderActivityDetail(res, activity, {
+                expenseError: err.message,
+                expenseForm
+            }, 400);
+        }
+    });
+
+    router.post('/activities/:id/expenses/:expenseId/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id) || !isPositiveInt(req.params.expenseId)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        try {
+            activityService.deleteExpense(activity.id, req.params.expenseId);
+            req.setFlash('success', 'Stavka troška je obrisana.');
+            return res.redirect(`/admin/activities/${activity.id}`);
+        } catch (err) {
+            return renderActivityDetail(res, activity, { expenseError: err.message }, 400);
+        }
     });
 
     router.post('/activities/:id/slots', (req, res) => {
@@ -733,15 +829,10 @@ function createAdminRouter({ adminDashboardService, userService, locationService
             req.setFlash('success', 'Novi termin je uspešno dodat.');
             return res.redirect(`/admin/activities/${activity.id}`);
         } catch (err) {
-            const slots = activityService.listSlotsForActivity(activity.id);
-            return res.status(400).render('admin/activities/show', {
-                title: activity.title,
-                activePage: 'activities',
-                activity,
-                slots,
+            return renderActivityDetail(res, activity, {
                 slotError: err.message,
                 slotForm
-            });
+            }, 400);
         }
     });
 

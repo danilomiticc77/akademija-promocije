@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS activities (
     location_id INTEGER,
     planned_cost REAL NOT NULL DEFAULT 0 CHECK (planned_cost >= 0),
     status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'cancelled')),
+    result_notes TEXT,
     professor_id INTEGER,
     created_by INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),

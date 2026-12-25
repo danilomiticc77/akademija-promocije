@@ -5,6 +5,7 @@ const {
     isNonNegativeNumber,
     isValidDateString,
     isDateNotInPast,
+    getTodayDateString,
     isValidTimeString
 } = require('../utils/validation');
 
@@ -37,6 +38,7 @@ class ActivityService {
                 a.location_id,
                 a.planned_cost,
                 a.status,
+                a.result_notes,
                 a.professor_id,
                 a.created_by,
                 a.created_at,
@@ -56,7 +58,12 @@ class ActivityService {
                     SELECT SUM(ts.capacity)
                     FROM time_slots ts
                     WHERE ts.activity_id = a.id
-                ), 0) AS total_capacity
+                ), 0) AS total_capacity,
+                COALESCE((
+                    SELECT SUM(e.amount)
+                    FROM expenses e
+                    WHERE e.activity_id = a.id
+                ), 0) AS actual_cost
             FROM activities a
             LEFT JOIN locations l ON l.id = a.location_id
             LEFT JOIN users u ON u.id = a.professor_id
@@ -80,6 +87,7 @@ class ActivityService {
                 a.location_id,
                 a.planned_cost,
                 a.status,
+                a.result_notes,
                 a.professor_id,
                 a.created_by,
                 a.created_at,
@@ -456,6 +464,122 @@ class ActivityService {
         this.db.prepare('DELETE FROM time_slots WHERE id = ? AND activity_id = ?')
             .run(slot.id, Number(activityId));
         return { deleted: true, id: slot.id, removedRegistrations: slot.total_registrations_count };
+    }
+
+    // --- UČESNICI, ZAVRŠETAK AKTIVNOSTI I STVARNI TROŠKOVI ---
+
+    /**
+     * Vraća sve prijave/učesnike za aktivnost po terminima, uključujući potvrdu učešća ako postoji.
+     */
+    listParticipantsByActivity(activityId) {
+        return this.db.prepare(`
+            SELECT
+                r.id AS registration_id,
+                r.slot_id,
+                r.status AS registration_status,
+                r.reason,
+                r.registered_at,
+                u.id AS student_id,
+                u.first_name || ' ' || u.last_name AS student_name,
+                u.username AS student_username,
+                u.study_program,
+                ts.start_time,
+                ts.end_time,
+                pf.confirmed AS feedback_confirmed,
+                pf.comment AS feedback_comment
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            JOIN users u ON u.id = r.student_id
+            LEFT JOIN participation_feedback pf ON pf.registration_id = r.id
+            WHERE ts.activity_id = ?
+            ORDER BY ts.start_time ASC, u.last_name ASC, u.first_name ASC
+        `).all(Number(activityId));
+    }
+
+    /**
+     * Vraća sve stvarne troškove za aktivnost i njihov zbir.
+     */
+    listExpensesForActivity(activityId) {
+        const items = this.db.prepare(`
+            SELECT id, activity_id, description, amount
+            FROM expenses
+            WHERE activity_id = ?
+            ORDER BY id ASC
+        `).all(Number(activityId));
+
+        const totalActualCost = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+        return { items, totalActualCost };
+    }
+
+    /**
+     * Dodaje stavku stvarnog troška za aktivnost.
+     */
+    addExpense(activityId, data) {
+        const activity = this.findById(activityId);
+        if (!activity) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+
+        const description = cleanText(data.description);
+        const amountRaw = data.amount;
+
+        if (!description) {
+            throw new Error('Opis troška je obavezan.');
+        }
+        if (!isNonNegativeNumber(amountRaw)) {
+            throw new Error('Iznos troška mora biti nenegativan broj.');
+        }
+
+        const result = this.db.prepare(`
+            INSERT INTO expenses (activity_id, description, amount)
+            VALUES (?, ?, ?)
+        `).run(activity.id, description, Number(amountRaw));
+
+        return this.db
+            .prepare('SELECT id, activity_id, description, amount FROM expenses WHERE id = ?')
+            .get(result.lastInsertRowid);
+    }
+
+    /**
+     * Briše stavku stvarnog troška aktivnosti.
+     */
+    deleteExpense(activityId, expenseId) {
+        const result = this.db
+            .prepare('DELETE FROM expenses WHERE id = ? AND activity_id = ?')
+            .run(Number(expenseId), Number(activityId));
+        if (result.changes === 0) {
+            throw new Error('Stavka troška nije pronađena.');
+        }
+        return { deleted: true, id: Number(expenseId) };
+    }
+
+    /**
+     * Označava planiranu aktivnost kao završenu (samo ako je njen datum prošao)
+     * i čuva napomenu o rezultatima realizacije.
+     */
+    completeActivity(id, resultNotes) {
+        const existing = this.findById(id);
+        if (!existing) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+        if (existing.status === 'completed') {
+            throw new Error('Aktivnost je već označena kao završena.');
+        }
+        if (existing.status === 'cancelled') {
+            throw new Error('Otkazanu aktivnost nije moguće označiti kao završenu.');
+        }
+        if (existing.activity_date >= getTodayDateString()) {
+            throw new Error('Aktivnost se može označiti kao završena tek nakon što datum održavanja prođe.');
+        }
+
+        const notes = cleanText(resultNotes) || null;
+        this.db.prepare(`
+            UPDATE activities
+            SET status = 'completed', result_notes = ?
+            WHERE id = ?
+        `).run(notes, existing.id);
+
+        return this.findById(existing.id);
     }
 }
 

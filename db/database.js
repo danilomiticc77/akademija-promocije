@@ -23,6 +23,13 @@ function runMigrations(db) {
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
     `);
+
+    // Dodavanje kolone result_notes u postojeću tabelu activities (ako već ne postoji)
+    const activityCols = db.pragma('table_info(activities)');
+    const hasResultNotes = activityCols.some((col) => col.name === 'result_notes');
+    if (!hasResultNotes) {
+        db.exec('ALTER TABLE activities ADD COLUMN result_notes TEXT;');
+    }
 }
 
 /**

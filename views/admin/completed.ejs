@@ -1,0 +1,53 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Pregled realizovanih aktivnosti, učesnika, troškova i rezultata.</p>
+    </div>
+    <a href="/admin/activities?status=planned" class="btn-secondary">Buduće aktivnosti</a>
+</section>
+
+<section class="panel-card table-card">
+    <% if (activities.length === 0) { %>
+        <p>Trenutno nema završenih aktivnosti.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Naziv</th>
+                        <th>Datum</th>
+                        <th>Profesor</th>
+                        <th>Prijavljenih</th>
+                        <th>Planirano</th>
+                        <th>Stvarni trošak</th>
+                        <th>Razlika</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const a of activities) {
+                        const diff = Number(a.planned_cost || 0) - Number(a.actual_cost || 0);
+                    %>
+                        <tr>
+                            <td><a href="/admin/activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a></td>
+                            <td><%= a.activity_date %></td>
+                            <td><%= a.professor_name || 'Nije dodeljen' %></td>
+                            <td><%= a.active_registrations_count %></td>
+                            <td><%= Number(a.planned_cost || 0).toLocaleString('sr-RS') %> RSD</td>
+                            <td><%= Number(a.actual_cost || 0).toLocaleString('sr-RS') %> RSD</td>
+                            <td><%= diff.toLocaleString('sr-RS') %> RSD</td>
+                            <td class="actions-cell">
+                                <a href="/admin/activities/<%= a.id %>" class="action-link">Detalji</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>
