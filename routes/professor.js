@@ -76,14 +76,39 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
         });
     });
 
-    // Izmena kapaciteta termina samo za svoju i planiranu aktivnost (koristi ActivityService.updateSlot)
+    // Dodavanje novog termina samo za svoju i planiranu aktivnost (koristi ActivityService.createSlot)
+    router.post('/activities/:id/slots', (req, res) => {
+        const activity = ensureOwnActivity(req, res, req.params.id);
+        if (!activity) {
+            return;
+        }
+        if (activity.status !== 'planned') {
+            req.setFlash('error', 'Termine je moguće dodavati samo na planirane aktivnosti.');
+            return res.redirect(`/professor/my-activities/${activity.id}`);
+        }
+
+        try {
+            activityService.createSlot(activity.id, {
+                startTime: cleanText(req.body && req.body.startTime),
+                endTime: cleanText(req.body && req.body.endTime),
+                capacity: req.body && req.body.capacity
+            });
+            req.setFlash('success', 'Novi termin je uspešno dodat.');
+        } catch (err) {
+            req.setFlash('error', err.message);
+        }
+
+        return res.redirect(`/professor/my-activities/${activity.id}`);
+    });
+
+    // Izmena termina (početka, kraja i kapaciteta) samo za svoju i planiranu aktivnost
     router.post('/activities/:id/slots/:slotId', (req, res) => {
         const activity = ensureOwnActivity(req, res, req.params.id);
         if (!activity) {
             return;
         }
         if (activity.status !== 'planned') {
-            req.setFlash('error', 'Kapacitet je moguće menjati samo za planirane aktivnosti.');
+            req.setFlash('error', 'Termine je moguće menjati samo za planirane aktivnosti.');
             return res.redirect(`/professor/my-activities/${activity.id}`);
         }
         if (!isPositiveInt(req.params.slotId)) {
@@ -97,15 +122,44 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
 
         try {
             activityService.updateSlot(activity.id, slot.id, {
-                startTime: slot.start_time,
-                endTime: slot.end_time,
+                startTime: req.body && req.body.startTime ? cleanText(req.body.startTime) : slot.start_time,
+                endTime: req.body && req.body.endTime ? cleanText(req.body.endTime) : slot.end_time,
                 capacity: req.body && req.body.capacity
             });
-            req.setFlash('success', 'Kapacitet termina je uspešno ažuriran.');
+            req.setFlash('success', 'Termin je uspešno ažuriran.');
         } catch (err) {
             req.setFlash('error', err.message);
         }
 
+        return res.redirect(`/professor/my-activities/${activity.id}`);
+    });
+
+    // Brisanje termina bez prijava samo za svoju i planiranu aktivnost
+    router.post('/activities/:id/slots/:slotId/delete', (req, res) => {
+        const activity = ensureOwnActivity(req, res, req.params.id);
+        if (!activity) {
+            return;
+        }
+        if (activity.status !== 'planned') {
+            req.setFlash('error', 'Termine je moguće brisati samo na planiranim aktivnostima.');
+            return res.redirect(`/professor/my-activities/${activity.id}`);
+        }
+        if (!isPositiveInt(req.params.slotId)) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        const slot = activityService.findSlotById(req.params.slotId, activity.id);
+        if (!slot) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        if (slot.total_registrations_count > 0) {
+            req.setFlash('error', 'Termin koji ima prijave može da obriše samo administrator.');
+            return res.redirect(`/professor/my-activities/${activity.id}`);
+        }
+
+        activityService.deleteSlot(activity.id, slot.id);
+        req.setFlash('success', 'Termin je uspešno obrisan.');
         return res.redirect(`/professor/my-activities/${activity.id}`);
     });
 

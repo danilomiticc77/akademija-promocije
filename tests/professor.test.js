@@ -245,4 +245,61 @@ describe('Profesor panel, vlasništvo, statistika i provera učešća (Korak 4.3
         const res = await agent.post(`/professor/slots/${mySlot.id}/register`).type('form').send({ studentId: stud1.id });
         assert.equal(res.status, 403);
     });
+
+    it('11. profesor dodaje termin na svoju aktivnost (radi), na tuđu (403), na otkazanu/završenu (odbijeno)', async () => {
+        const cancelledId = db.prepare("INSERT INTO activities (title, activity_date, duration_minutes, status, professor_id) VALUES ('Otkazana', '2028-09-01', 60, 'cancelled', ?)").run(prof1.id).lastInsertRowid;
+        const completedId = db.prepare("INSERT INTO activities (title, activity_date, duration_minutes, status, professor_id) VALUES ('Završena', '2025-01-01', 60, 'completed', ?)").run(prof1.id).lastInsertRowid;
+
+        const agent = request.agent(app);
+        await loginAs(agent, 'prof1', 'ProfPassword1');
+        const _csrf = await getCsrf(agent, `/professor/my-activities/${myAct.id}`);
+
+        // Svoja planirana aktivnost -> uspešno dodavanje
+        const addOk = await agent.post(`/professor/activities/${myAct.id}/slots`).type('form').send({
+            _csrf, startTime: '14:00', endTime: '16:00', capacity: '8'
+        });
+        assert.equal(addOk.status, 302);
+        assert.equal(activityService.listSlotsForActivity(myAct.id).length, 2);
+
+        // Pogrešan vremenski opseg (početak >= kraj) -> ne dodaje se
+        await agent.post(`/professor/activities/${myAct.id}/slots`).type('form').send({
+            _csrf, startTime: '16:00', endTime: '14:00', capacity: '8'
+        });
+        assert.equal(activityService.listSlotsForActivity(myAct.id).length, 2);
+
+        // Tuđa aktivnost -> 403
+        const addOther = await agent.post(`/professor/activities/${otherAct.id}/slots`).type('form').send({
+            _csrf, startTime: '14:00', endTime: '16:00', capacity: '8'
+        });
+        assert.equal(addOther.status, 403);
+        assert.equal(activityService.listSlotsForActivity(otherAct.id).length, 1);
+
+        // Otkazana i završena -> odbijeno (ne dodaje se nijedan termin)
+        await agent.post(`/professor/activities/${cancelledId}/slots`).type('form').send({
+            _csrf, startTime: '14:00', endTime: '16:00', capacity: '8'
+        });
+        await agent.post(`/professor/activities/${completedId}/slots`).type('form').send({
+            _csrf, startTime: '14:00', endTime: '16:00', capacity: '8'
+        });
+        assert.equal(activityService.listSlotsForActivity(cancelledId).length, 0);
+        assert.equal(activityService.listSlotsForActivity(completedId).length, 0);
+    });
+
+    it('12. profesor briše prazan termin, a termin sa prijavama ne može da obriše', async () => {
+        const emptySlot = activityService.createSlot(myAct.id, { startTime: '16:00', endTime: '18:00', capacity: 6 });
+        registrationService.register(stud1.id, mySlot.id, stud1.id);
+
+        const agent = request.agent(app);
+        await loginAs(agent, 'prof1', 'ProfPassword1');
+        const _csrf = await getCsrf(agent, `/professor/my-activities/${myAct.id}`);
+
+        // Termin sa prijavom -> odbijeno, ostaje u bazi
+        await agent.post(`/professor/activities/${myAct.id}/slots/${mySlot.id}/delete`).type('form').send({ _csrf });
+        assert.ok(activityService.findSlotById(mySlot.id, myAct.id));
+
+        // Prazan termin -> uspešno obrisan
+        const delEmpty = await agent.post(`/professor/activities/${myAct.id}/slots/${emptySlot.id}/delete`).type('form').send({ _csrf });
+        assert.equal(delEmpty.status, 302);
+        assert.equal(activityService.findSlotById(emptySlot.id, myAct.id), null);
+    });
 });

@@ -32,7 +32,8 @@
                         <th>Prijavljeno</th>
                         <th>Slobodno</th>
                         <% if (activity.status === 'planned') { %>
-                            <th>Izmena kapaciteta</th>
+                            <th>Izmena termina</th>
+                            <th>Brisanje</th>
                         <% } %>
                     </tr>
                 </thead>
@@ -49,11 +50,23 @@
                             </td>
                             <% if (activity.status === 'planned') { %>
                                 <td>
-                                    <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>" style="display:flex; gap:8px; align-items:center; margin:0;">
+                                    <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0;">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                        <input type="number" name="capacity" min="1" step="1" value="<%= s.capacity %>" style="width:80px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;" required>
+                                        <input type="time" name="startTime" value="<%= s.start_time %>" style="padding:6px; border:1px solid var(--line); border-radius:6px;" required>
+                                        <input type="time" name="endTime" value="<%= s.end_time %>" style="padding:6px; border:1px solid var(--line); border-radius:6px;" required>
+                                        <input type="number" name="capacity" min="1" step="1" value="<%= s.capacity %>" style="width:70px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;" required>
                                         <button type="submit" class="btn-primary btn-inline" style="padding:6px 10px; font-size:12px;">Sačuvaj</button>
                                     </form>
+                                </td>
+                                <td>
+                                    <% if (s.total_registrations_count === 0) { %>
+                                        <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>/delete" onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj termin?');" style="margin:0;">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="btn-danger" style="padding:6px 10px; font-size:12px;">Obriši</button>
+                                        </form>
+                                    <% } else { %>
+                                        <small style="color: var(--muted);">Samo admin</small>
+                                    <% } %>
                                 </td>
                             <% } %>
                         </tr>
@@ -63,6 +76,33 @@
         </div>
     <% } %>
 </section>
+
+<% if (activity.status === 'planned') { %>
+    <section class="panel-card form-card" style="margin-bottom: 20px;">
+        <h2>Dodaj novi termin</h2>
+        <p class="section-hint">Vreme početka mora biti pre kraja, a kapacitet ceo broj veći od 0.</p>
+        <form method="POST" action="/professor/activities/<%= activity.id %>/slots" class="structured-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="profStartTime">Početak *</label>
+                    <input type="time" id="profStartTime" name="startTime" value="10:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="profEndTime">Kraj *</label>
+                    <input type="time" id="profEndTime" name="endTime" value="12:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="profCapacity">Kapacitet *</label>
+                    <input type="number" id="profCapacity" name="capacity" min="1" step="1" value="10" required>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary btn-inline">Dodaj termin</button>
+            </div>
+        </form>
+    </section>
+<% } %>
 
 <% if (activity.status === 'planned' && slots.length > 0) { %>
     <section class="panel-card form-card" style="margin-bottom: 20px;">
