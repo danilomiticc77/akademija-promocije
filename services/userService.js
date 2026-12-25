@@ -545,6 +545,50 @@ class UserService {
 
         return { user, registrations, activities };
     }
+
+    /**
+     * Korisnik menja sopstveni profil (bez mogućnosti izmene uloge ili statusa).
+     */
+    updateOwnProfile(userId, data) {
+        const existing = this.findById(userId);
+        if (!existing) {
+            throw new Error('Korisnik nije pronađen.');
+        }
+
+        const firstName = String(data.firstName || '').trim();
+        const lastName = String(data.lastName || '').trim();
+        const email = String(data.email || '').trim().toLowerCase();
+        const phone = data.phone ? String(data.phone).trim() : null;
+        const studyProgram = existing.role === 'student' && data.studyProgram ? String(data.studyProgram).trim() : existing.study_program;
+        const department = existing.role === 'professor' && data.department ? String(data.department).trim() : existing.department;
+
+        if (!firstName || !lastName || !email) {
+            throw new Error('Ime, prezime i email su obavezna polja.');
+        }
+        if (!isValidEmail(email)) {
+            throw new Error('Unesite ispravnu email adresu.');
+        }
+        if (!isValidPhone(phone)) {
+            throw new Error('Broj telefona nije u ispravnom formatu (unesite 6–15 cifara).');
+        }
+        if (existing.role === 'student' && !studyProgram) {
+            throw new Error('Studijski program je obavezan.');
+        }
+        if (existing.role === 'professor' && !department) {
+            throw new Error('Katedra je obavezna.');
+        }
+
+        this._ensureUniqueUsernameAndEmail(existing.username, email, existing.id);
+
+        this.db.prepare(`
+            UPDATE users
+            SET first_name = ?, last_name = ?, email = ?, phone = ?,
+                study_program = ?, department = ?
+            WHERE id = ?
+        `).run(firstName, lastName, email, phone, studyProgram, department, existing.id);
+
+        return this.findById(existing.id);
+    }
 }
 
 module.exports = UserService;

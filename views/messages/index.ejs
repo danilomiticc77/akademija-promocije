@@ -1,0 +1,120 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<%
+    const roleLabels = { admin: 'Administrator', professor: 'Profesor', student: 'Student' };
+%>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">
+        <%= currentUser.role === 'student'
+            ? 'Pošaljite pitanje administratoru ili profesoru i pregledajte odgovore.'
+            : 'Pregled primljenih i poslatih poruka i slanje nove poruke.' %>
+    </p>
+</section>
+
+<section class="panel-card form-card" style="margin-bottom: 20px;">
+    <h2>Nova poruka</h2>
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/messages" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="recipientId">Primalac *</label>
+                <select id="recipientId" name="recipientId" required>
+                    <option value="">— Izaberite primaoca —</option>
+                    <% for (const r of recipients) { %>
+                        <option value="<%= r.id %>" <%= String(formData.recipientId) === String(r.id) ? 'selected' : '' %>>
+                            <%= r.first_name %> <%= r.last_name %> (<%= roleLabels[r.role] || r.role %>)
+                        </option>
+                    <% } %>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="subject">Naslov *</label>
+                <input type="text" id="subject" name="subject" maxlength="150" value="<%= formData.subject %>" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="body">Poruka *</label>
+            <textarea id="body" name="body" rows="3" maxlength="2000" required><%= formData.body %></textarea>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline">Pošalji poruku</button>
+        </div>
+    </form>
+</section>
+
+<section class="panel-card table-card" style="margin-bottom: 20px;">
+    <div class="card-section-header">
+        <h2>Primljene poruke (<%= inbox.length %>)</h2>
+    </div>
+    <% if (inbox.length === 0) { %>
+        <p style="padding: 20px 24px;">Nemate primljenih poruka.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Od</th>
+                        <th>Naslov</th>
+                        <th>Datum</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const m of inbox) { %>
+                        <tr>
+                            <td><%= m.sender_name %></td>
+                            <td><a href="/messages/<%= m.id %>" class="action-link"><strong><%= m.subject %></strong></a></td>
+                            <td><%= String(m.created_at || '').slice(0, 16) %></td>
+                            <td><a href="/messages/<%= m.id %>" class="action-link">Otvori</a></td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<section class="panel-card table-card">
+    <div class="card-section-header">
+        <h2>Poslate poruke (<%= sent.length %>)</h2>
+    </div>
+    <% if (sent.length === 0) { %>
+        <p style="padding: 20px 24px;">Nemate poslatih poruka.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Za</th>
+                        <th>Naslov</th>
+                        <th>Datum</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const m of sent) { %>
+                        <tr>
+                            <td><%= m.recipient_name %></td>
+                            <td><a href="/messages/<%= m.id %>" class="action-link"><strong><%= m.subject %></strong></a></td>
+                            <td><%= String(m.created_at || '').slice(0, 16) %></td>
+                            <td><a href="/messages/<%= m.id %>" class="action-link">Otvori</a></td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>

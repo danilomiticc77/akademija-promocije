@@ -1,0 +1,90 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= activity.title %></h1>
+        <p class="welcome-text"><%= activity.activity_date %> • <%= activity.duration_minutes %> min</p>
+    </div>
+    <a href="/student/activities" class="btn-secondary">Nazad na aktivnosti</a>
+</section>
+
+<section class="panel-card" style="margin-bottom: 20px;">
+    <h2>Detalji aktivnosti</h2>
+    <div class="profile-grid">
+        <div><strong>Lokacija:</strong> <%= activity.location_name ? `${activity.location_name} (${activity.location_city})` : 'Nije dodeljena' %></div>
+        <div><strong>Odgovorni profesor:</strong> <%= activity.professor_name %></div>
+        <div><strong>Ukupno slobodnih mesta:</strong> <%= activity.totalFree %></div>
+    </div>
+    <% if (activity.description) { %>
+        <p style="margin-top: 12px;"><%= activity.description %></p>
+    <% } %>
+</section>
+
+<section class="panel-card table-card">
+    <div class="card-section-header">
+        <h2>Dostupni termini</h2>
+    </div>
+    <% if (activity.slots.length === 0) { %>
+        <p style="padding: 20px 24px;">Za ovu aktivnost još nema definisanih termina.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Termin</th>
+                        <th>Kapacitet</th>
+                        <th>Prijavljeno</th>
+                        <th>Slobodno</th>
+                        <th>Moj status</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const slot of activity.slots) { %>
+                        <tr>
+                            <td><strong><%= slot.start_time %> – <%= slot.end_time %></strong></td>
+                            <td><%= slot.capacity %></td>
+                            <td><%= slot.active_count %></td>
+                            <td>
+                                <span class="status-badge status-<%= slot.free_slots > 0 ? 'active' : 'blocked' %>">
+                                    <%= slot.free_slots %>
+                                </span>
+                            </td>
+                            <td>
+                                <% if (slot.my_status === 'registered') { %>
+                                    <span class="status-badge status-active">Prijavljen</span>
+                                <% } else if (slot.my_status === 'cancelled') { %>
+                                    <span class="status-badge status-inactive">Ranije otkazano</span>
+                                <% } else if (slot.my_status === 'removed') { %>
+                                    <span class="status-badge status-blocked">Uklonjen</span>
+                                <% } else { %>
+                                    Nije prijavljen
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (slot.my_status === 'registered') { %>
+                                    <a href="/student/registrations" class="action-link">Moje prijave</a>
+                                <% } else if (!activity.isUpcoming) { %>
+                                    <span style="color: var(--muted);">Datum je prošao</span>
+                                <% } else if (slot.free_slots <= 0) { %>
+                                    <span style="color: var(--danger); font-weight: 600;">Popunjeno</span>
+                                <% } else { %>
+                                    <form method="POST" action="/student/slots/<%= slot.id %>/register" style="margin: 0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <input type="hidden" name="activityId" value="<%= activity.id %>">
+                                        <button type="submit" class="btn-primary btn-inline" style="padding: 6px 12px; font-size: 13px;">
+                                            Prijavi se
+                                        </button>
+                                    </form>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../../partials/footer') %>

@@ -316,6 +316,123 @@ class RegistrationService {
 
         return { myActivities, totalRegisteredStudents };
     }
+
+    /**
+     * Lista planiranih aktivnosti za studenta sa terminima, slobodnim mestima i statusom prijave.
+     */
+    listPlannedActivitiesForStudent(studentId, filters = {}) {
+        const search = cleanText(filters.search);
+        const searchPattern = `%${search}%`;
+        const onlyAvailable = Boolean(filters.onlyAvailable);
+        const today = getTodayDateString();
+
+        const activities = this.db.prepare(`
+            SELECT
+                a.id, a.title, a.description, a.activity_date, a.duration_minutes,
+                l.name AS location_name, l.city AS location_city,
+                CASE
+                    WHEN u.id IS NOT NULL THEN u.first_name || ' ' || u.last_name
+                    ELSE 'Nije dodeljen'
+                END AS professor_name
+            FROM activities a
+            LEFT JOIN locations l ON l.id = a.location_id
+            LEFT JOIN users u ON u.id = a.professor_id
+            WHERE a.status = 'planned'
+              AND (@search = '' OR a.title LIKE @searchPattern)
+            ORDER BY a.activity_date ASC, a.id ASC
+        `).all({ search, searchPattern });
+
+        const slotsStmt = this.db.prepare(`
+            SELECT
+                ts.id,
+                ts.start_time,
+                ts.end_time,
+                ts.capacity,
+                COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS active_count,
+                ts.capacity - COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS free_slots,
+                (
+                    SELECT mr.status
+                    FROM registrations mr
+                    WHERE mr.slot_id = ts.id AND mr.student_id = ?
+                ) AS my_status,
+                (
+                    SELECT mr.id
+                    FROM registrations mr
+                    WHERE mr.slot_id = ts.id AND mr.student_id = ?
+                ) AS my_registration_id
+            FROM time_slots ts
+            LEFT JOIN registrations r ON r.slot_id = ts.id
+            WHERE ts.activity_id = ?
+            GROUP BY ts.id
+            ORDER BY ts.start_time ASC, ts.id ASC
+        `);
+
+        const result = activities.map((act) => {
+            const slots = slotsStmt.all(Number(studentId), Number(studentId), act.id);
+            const totalFree = slots.reduce((sum, s) => sum + Math.max(0, s.free_slots), 0);
+            const isRegistered = slots.some((s) => s.my_status === 'registered');
+            const isUpcoming = act.activity_date > today;
+
+            let summaryStatus = 'not_registered';
+            if (isRegistered) {
+                summaryStatus = 'registered';
+            } else if (totalFree <= 0) {
+                summaryStatus = 'full';
+            }
+
+            return { ...act, slots, totalFree, isRegistered, isUpcoming, summaryStatus };
+        });
+
+        return onlyAvailable ? result.filter((a) => a.totalFree > 0) : result;
+    }
+
+    /**
+     * Detalj jedne aktivnosti za studenta sa svim terminima i njegovim prijavama.
+     */
+    getActivityDetailForStudent(activityId, studentId) {
+        const list = this.listPlannedActivitiesForStudent(studentId, {});
+        return list.find((a) => a.id === Number(activityId)) || null;
+    }
+
+    /**
+     * Lista svih prijava studenta (aktivne, otkazane/uklonjene i prošle) sa povratnom informacijom.
+     */
+    listStudentRegistrations(studentId) {
+        const today = getTodayDateString();
+        const rows = this.db.prepare(`
+            SELECT
+                r.id,
+                r.slot_id,
+                r.status,
+                r.reason,
+                r.registered_at,
+                a.id AS activity_id,
+                a.title AS activity_title,
+                a.activity_date,
+                a.status AS activity_status,
+                l.name AS location_name,
+                l.city AS location_city,
+                ts.start_time,
+                ts.end_time,
+                pf.id AS feedback_id,
+                pf.comment AS feedback_comment,
+                pf.confirmed AS feedback_confirmed,
+                pf.checked_by AS feedback_checked_by
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            JOIN activities a ON a.id = ts.activity_id
+            LEFT JOIN locations l ON l.id = a.location_id
+            LEFT JOIN participation_feedback pf ON pf.registration_id = r.id
+            WHERE r.student_id = ?
+            ORDER BY a.activity_date DESC, ts.start_time ASC
+        `).all(Number(studentId));
+
+        return rows.map((r) => ({
+            ...r,
+            canCancel: r.status === 'registered' && r.activity_status === 'planned' && r.activity_date > today,
+            canFeedback: r.status === 'registered' && r.activity_status === 'completed' && r.feedback_checked_by === null
+        }));
+    }
 }
 
 module.exports = RegistrationService;

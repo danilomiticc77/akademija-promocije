@@ -1,0 +1,88 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<%
+    const regStatusLabels = { registered: 'Prijavljen', cancelled: 'Otkazano', removed: 'Uklonjen' };
+%>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">Pregled vaših aktivnih, otkazanih i završenih prijava.</p>
+</section>
+
+<section class="panel-card table-card">
+    <% if (registrations.length === 0) { %>
+        <p>Još uvek nemate nijednu prijavu. Pogledajte <a href="/student/activities" class="action-link">dostupne aktivnosti</a>.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Aktivnost</th>
+                        <th>Datum i termin</th>
+                        <th>Lokacija</th>
+                        <th>Status</th>
+                        <th>Razlog / Povratna informacija</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const r of registrations) { %>
+                        <tr>
+                            <td><strong><%= r.activity_title %></strong></td>
+                            <td><%= r.activity_date %><br><small><%= r.start_time %>–<%= r.end_time %></small></td>
+                            <td><%= r.location_name || '—' %></td>
+                            <td>
+                                <span class="status-badge status-<%= r.status === 'registered' ? 'active' : (r.status === 'removed' ? 'blocked' : 'inactive') %>">
+                                    <%= regStatusLabels[r.status] || r.status %>
+                                </span>
+                            </td>
+                            <td style="white-space: normal; min-width: 220px;">
+                                <% if (r.reason) { %>
+                                    <small>Razlog: <%= r.reason %></small>
+                                <% } else if (r.feedback_id) { %>
+                                    <div>
+                                        <span class="status-badge status-<%= r.feedback_checked_by ? 'active' : 'inactive' %>">
+                                            <%= r.feedback_checked_by ? 'Provereno' : 'Čeka proveru' %>
+                                        </span>
+                                        <small style="display: block; margin-top: 4px;">
+                                            Učestvovao: <%= r.feedback_confirmed === 'da' ? 'Da' : 'Ne' %>
+                                            <% if (r.feedback_comment) { %> • <%= r.feedback_comment %><% } %>
+                                        </small>
+                                    </div>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                            <td style="white-space: normal; min-width: 220px;">
+                                <% if (r.canCancel) { %>
+                                    <form method="POST" action="/student/registrations/<%= r.id %>/cancel" onsubmit="return confirm('Da li ste sigurni da želite da otkažete prijavu?');" style="display: flex; flex-direction: column; gap: 6px; margin: 0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <input type="text" name="reason" placeholder="Razlog (opciono)" style="padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px;">
+                                        <button type="submit" class="btn-danger" style="padding: 6px 10px; font-size: 12px;">Otkaži prijavu</button>
+                                    </form>
+                                <% } else if (r.canFeedback) { %>
+                                    <form method="POST" action="/student/registrations/<%= r.id %>/feedback" style="display: flex; flex-direction: column; gap: 6px; margin: 0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <label style="font-size: 12px; display: flex; gap: 6px; align-items: center;">
+                                            <input type="checkbox" name="confirmed" value="da" <%= r.feedback_confirmed === 'da' ? 'checked' : '' %> style="width: auto;">
+                                            Učestvovao sam
+                                        </label>
+                                        <input type="text" name="comment" value="<%= r.feedback_comment || '' %>" placeholder="Kratak utisak..." maxlength="1000" style="padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px;">
+                                        <button type="submit" class="btn-primary btn-inline" style="padding: 6px 10px; font-size: 12px;">
+                                            <%= r.feedback_id ? 'Ažuriraj utisak' : 'Pošalji utisak' %>
+                                        </button>
+                                    </form>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>

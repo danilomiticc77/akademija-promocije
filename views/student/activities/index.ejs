@@ -1,0 +1,79 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">Pregled planiranih promotivnih aktivnosti i slobodnih mesta po terminima.</p>
+</section>
+
+<section class="panel-card filter-card">
+    <form method="GET" action="/student/activities" class="filter-form">
+        <div class="filter-field filter-search">
+            <label for="search">Pretraga po nazivu</label>
+            <input type="text" id="search" name="search" value="<%= filters.search %>" placeholder="Unesite naziv aktivnosti...">
+        </div>
+
+        <div class="filter-field" style="justify-content: flex-end;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;">
+                <input type="checkbox" name="available" value="1" <%= filters.onlyAvailable ? 'checked' : '' %> style="width: auto;">
+                Samo sa slobodnim mestima
+            </label>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn-primary btn-inline">Primeni</button>
+            <a href="/student/activities" class="btn-secondary">Resetuj</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel-card table-card">
+    <% if (activities.length === 0) { %>
+        <p>Trenutno nema aktivnosti koje odgovaraju filteru.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Naziv</th>
+                        <th>Datum</th>
+                        <th>Lokacija</th>
+                        <th>Termina</th>
+                        <th>Slobodna mesta</th>
+                        <th>Status prijave</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const a of activities) { %>
+                        <tr>
+                            <td><a href="/student/activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a></td>
+                            <td><%= a.activity_date %></td>
+                            <td><%= a.location_name ? `${a.location_name} (${a.location_city})` : 'Nije dodeljena' %></td>
+                            <td><%= a.slots.length %></td>
+                            <td>
+                                <span class="status-badge status-<%= a.totalFree > 0 ? 'active' : 'blocked' %>">
+                                    <%= a.totalFree %>
+                                </span>
+                            </td>
+                            <td>
+                                <% if (a.summaryStatus === 'registered') { %>
+                                    <span class="status-badge status-active">Prijavljen</span>
+                                <% } else if (a.summaryStatus === 'full') { %>
+                                    <span class="status-badge status-blocked">Popunjeno</span>
+                                <% } else { %>
+                                    <span class="status-badge status-inactive">Nije prijavljen</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <a href="/student/activities/<%= a.id %>" class="action-link">Termini i prijava</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../../partials/footer') %>

@@ -12,11 +12,15 @@ const ActivityService = require('./services/activityService');
 const AdminDashboardService = require('./services/adminDashboardService');
 const RegistrationService = require('./services/registrationService');
 const NotificationService = require('./services/notificationService');
+const MessageService = require('./services/messageService');
+const FeedbackService = require('./services/feedbackService');
 const { createLoadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
 const { flashMessages } = require('./middleware/flash');
 const createAuthRouter = require('./routes/auth');
 const createAdminRouter = require('./routes/admin');
+const createStudentRouter = require('./routes/student');
+const createMessagesRouter = require('./routes/messages');
 const createPanelsRouter = require('./routes/panels');
 
 // Podklasa koja osigurava da interval za čišćenje isteklih sesija ne blokira gašenje Node procesa
@@ -98,10 +102,14 @@ function createApp(options = {}) {
     const adminDashboardService = new AdminDashboardService(db);
     const registrationService = new RegistrationService(db);
     const notificationService = new NotificationService(db);
+    const messageService = new MessageService(db);
+    const feedbackService = new FeedbackService(db);
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
     app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService }));
+    app.use('/student', createStudentRouter({ registrationService, feedbackService, userService }));
+    app.use('/messages', createMessagesRouter({ messageService }));
     app.use('/', createPanelsRouter({ registrationService, notificationService }));
 
     // Stranica za nepostojeće rute (404)
