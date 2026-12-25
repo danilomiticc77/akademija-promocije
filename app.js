@@ -10,6 +10,8 @@ const UserService = require('./services/userService');
 const LocationService = require('./services/locationService');
 const ActivityService = require('./services/activityService');
 const AdminDashboardService = require('./services/adminDashboardService');
+const RegistrationService = require('./services/registrationService');
+const NotificationService = require('./services/notificationService');
 const { createLoadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
 const { flashMessages } = require('./middleware/flash');
@@ -94,11 +96,13 @@ function createApp(options = {}) {
     const locationService = new LocationService(db);
     const activityService = new ActivityService(db);
     const adminDashboardService = new AdminDashboardService(db);
+    const registrationService = new RegistrationService(db);
+    const notificationService = new NotificationService(db);
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
     app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService }));
-    app.use('/', createPanelsRouter());
+    app.use('/', createPanelsRouter({ registrationService, notificationService }));
 
     // Stranica za nepostojeće rute (404)
     app.use((req, res) => {

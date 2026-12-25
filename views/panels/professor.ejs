@@ -9,12 +9,24 @@
     </p>
 </section>
 
-<section class="panel-card">
-    <h2>Početna stranica profesora</h2>
-    <p>
-        Katedra: <strong><%= currentUser.department || 'Nije navedena' %></strong>.
-        U narednim fazama ovde ćete pregledati aktivnosti, upravljati kapacitetima svojih termina i studentima.
-    </p>
+<section class="stats-grid" aria-label="Pregled profesora">
+    <article class="stat-card">
+        <div class="stat-label">Moje aktivnosti</div>
+        <div class="stat-value"><%= stats.myActivities %></div>
+        <div class="stat-meta">Katedra: <%= currentUser.department || 'Nije navedena' %></div>
+    </article>
+
+    <article class="stat-card stat-card-success">
+        <div class="stat-label">Ukupno prijavljenih</div>
+        <div class="stat-value"><%= stats.totalRegisteredStudents %></div>
+        <div class="stat-meta">Aktivnih prijava na vašim aktivnostima</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Nepročitana obaveštenja</div>
+        <div class="stat-value"><%= unreadCount %></div>
+        <div class="stat-meta"><a href="/notifications" class="action-link">Otvori obaveštenja</a></div>
+    </article>
 </section>
 
 <%- include('../partials/footer') %>

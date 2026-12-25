@@ -9,20 +9,26 @@
             { label: 'Lokacije', href: '/admin/locations', active: activePage === 'locations', enabled: true },
             { label: 'Aktivnosti', href: '/admin/activities', active: activePage === 'activities', enabled: true },
             { label: 'Završene aktivnosti', href: '/admin/completed', active: activePage === 'completed', enabled: true },
+            { label: 'Obaveštenja', href: '/notifications', active: activePage === 'notifications', enabled: true },
             { label: 'Statistika', href: '#', active: false, enabled: false },
             { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ],
         professor: [
             { label: 'Početna', href: '/professor', active: activePage === 'home', enabled: true },
-            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
-            { label: 'Studenti', href: '#', active: false, enabled: false },
+            { label: 'Aktivnosti', href: '/professor/activities', active: activePage === 'activities', enabled: true },
+            { label: 'Moje aktivnosti', href: '/professor/my-activities', active: activePage === 'my-activities', enabled: true },
+            { label: 'Poruke', href: '/messages', active: activePage === 'messages', enabled: true },
+            { label: 'Obaveštenja', href: '/notifications', active: activePage === 'notifications', enabled: true },
+            { label: 'Profil', href: '/professor/profile', active: activePage === 'profile', enabled: true },
             { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ],
         student: [
             { label: 'Početna', href: '/student', active: activePage === 'home', enabled: true },
-            { label: 'Aktivnosti', href: '#', active: false, enabled: false },
-            { label: 'Moje prijave', href: '#', active: false, enabled: false },
-            { label: 'Poruke', href: '#', active: false, enabled: false },
+            { label: 'Aktivnosti', href: '/student/activities', active: activePage === 'activities', enabled: true },
+            { label: 'Moje prijave', href: '/student/registrations', active: activePage === 'registrations', enabled: true },
+            { label: 'Poruke', href: '/messages', active: activePage === 'messages', enabled: true },
+            { label: 'Obaveštenja', href: '/notifications', active: activePage === 'notifications', enabled: true },
+            { label: 'Profil', href: '/student/profile', active: activePage === 'profile', enabled: true },
             { label: 'Promena lozinke', href: '/change-password', active: activePage === 'change-password', enabled: true }
         ]
     };

@@ -1,0 +1,61 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Nepročitanih obaveštenja: <strong><%= unreadCount %></strong></p>
+    </div>
+    <% if (unreadCount > 0) { %>
+        <form method="POST" action="/notifications/read-all" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-secondary">Označi sve kao pročitano</button>
+        </form>
+    <% } %>
+</section>
+
+<section class="panel-card table-card">
+    <% if (notifications.length === 0) { %>
+        <p>Trenutno nemate obaveštenja.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Poruka</th>
+                        <th>Datum</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const n of notifications) { %>
+                        <tr>
+                            <td>
+                                <span class="status-badge status-<%= n.is_read ? 'inactive' : 'active' %>">
+                                    <%= n.is_read ? 'Pročitano' : 'Novo' %>
+                                </span>
+                            </td>
+                            <td style="white-space: normal;"><%= n.message %></td>
+                            <td><%= String(n.created_at || '').slice(0, 16) %></td>
+                            <td>
+                                <% if (!n.is_read) { %>
+                                    <form method="POST" action="/notifications/<%= n.id %>/read" style="margin: 0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button type="submit" class="action-link" style="border: 0; background: none; padding: 0; cursor: pointer;">
+                                            Označi pročitano
+                                        </button>
+                                    </form>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>

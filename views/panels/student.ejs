@@ -9,12 +9,24 @@
     </p>
 </section>
 
-<section class="panel-card">
-    <h2>Početna stranica studenta</h2>
-    <p>
-        Studijski program: <strong><%= currentUser.study_program || 'Nije naveden' %></strong>.
-        U narednim fazama ovde ćete pregledati dostupne promotivne aktivnosti, prijavljivati se na termine i slati poruke.
-    </p>
+<section class="stats-grid" aria-label="Pregled studenta">
+    <article class="stat-card">
+        <div class="stat-label">Aktivne prijave</div>
+        <div class="stat-value"><%= stats.activeRegistrations %></div>
+        <div class="stat-meta">Termini na koje ste prijavljeni</div>
+    </article>
+
+    <article class="stat-card stat-card-success">
+        <div class="stat-label">Nadolazeće aktivnosti</div>
+        <div class="stat-value"><%= stats.upcomingActivities %></div>
+        <div class="stat-meta">Planirane promotivne aktivnosti</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Nepročitana obaveštenja</div>
+        <div class="stat-value"><%= unreadCount %></div>
+        <div class="stat-meta"><a href="/notifications" class="action-link">Otvori obaveštenja</a></div>
+    </article>
 </section>
 
 <%- include('../partials/footer') %>
