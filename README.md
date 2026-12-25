@@ -45,7 +45,7 @@ Fakultetski projekat iz predmeta **Serverske tehnologije** i **Programski alati 
    ```bash
    npm test
    ```
-   *(Trenutno 68 testova u 6 paketa: `user`, `auth`, `admin`, `activities`, `registration`, `student`, `professor`.)*
+   *(Trenutno 68 testova u 7 paketa: `user`, `auth`, `admin`, `activities`, `registration`, `student`, `professor`.)*
 
 ## Testni nalozi (izmišljeni podaci)
 
