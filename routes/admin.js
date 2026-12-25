@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Kreira Express ruter za administratorski panel (/admin/*).
  * Sve rute automatski prolaze kroz noCache, requireLogin i requireRole('admin').
  */
-function createAdminRouter({ adminDashboardService, userService }) {
+function createAdminRouter({ adminDashboardService, userService, locationService }) {
     const router = express.Router();
 
     // Zaštita na serveru za svaku rutu pod /admin/*
@@ -304,6 +304,155 @@ function createAdminRouter({ adminDashboardService, userService }) {
             activePage: 'students',
             students
         });
+    });
+
+    // --- LOKACIJE (CRUD) ---
+
+    router.get('/locations', (req, res) => {
+        const locations = locationService.listLocations();
+        return res.render('admin/locations/index', {
+            title: 'Lokacije',
+            activePage: 'locations',
+            locations
+        });
+    });
+
+    router.get('/locations/new', (req, res) => {
+        return res.render('admin/locations/form', {
+            title: 'Dodaj lokaciju',
+            activePage: 'locations',
+            isEdit: false,
+            formAction: '/admin/locations',
+            error: null,
+            formData: { name: '', address: '', city: '' }
+        });
+    });
+
+    router.post('/locations', (req, res) => {
+        const body = req.body || {};
+        const formData = {
+            name: cleanText(body.name),
+            address: cleanText(body.address),
+            city: cleanText(body.city)
+        };
+
+        try {
+            const created = locationService.createLocation(formData);
+            req.setFlash('success', `Lokacija "${created.name}" je uspešno dodata.`);
+            return res.redirect('/admin/locations');
+        } catch (err) {
+            return res.status(400).render('admin/locations/form', {
+                title: 'Dodaj lokaciju',
+                activePage: 'locations',
+                isEdit: false,
+                formAction: '/admin/locations',
+                error: err.message,
+                formData
+            });
+        }
+    });
+
+    router.get('/locations/:id/edit', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const location = locationService.findById(req.params.id);
+        if (!location) {
+            return res.status(404).render('errors/404', { title: '404 — Lokacija nije pronađena' });
+        }
+
+        return res.render('admin/locations/form', {
+            title: 'Izmena lokacije',
+            activePage: 'locations',
+            isEdit: true,
+            formAction: `/admin/locations/${location.id}`,
+            error: null,
+            formData: {
+                name: location.name,
+                address: location.address,
+                city: location.city
+            }
+        });
+    });
+
+    router.post('/locations/:id', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const location = locationService.findById(req.params.id);
+        if (!location) {
+            return res.status(404).render('errors/404', { title: '404 — Lokacija nije pronađena' });
+        }
+
+        const body = req.body || {};
+        const formData = {
+            name: cleanText(body.name),
+            address: cleanText(body.address),
+            city: cleanText(body.city)
+        };
+
+        try {
+            const updated = locationService.updateLocation(location.id, formData);
+            req.setFlash('success', `Lokacija "${updated.name}" je uspešno izmenjena.`);
+            return res.redirect('/admin/locations');
+        } catch (err) {
+            return res.status(400).render('admin/locations/form', {
+                title: 'Izmena lokacije',
+                activePage: 'locations',
+                isEdit: true,
+                formAction: `/admin/locations/${location.id}`,
+                error: err.message,
+                formData
+            });
+        }
+    });
+
+    router.get('/locations/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const location = locationService.findById(req.params.id);
+        if (!location) {
+            return res.status(404).render('errors/404', { title: '404 — Lokacija nije pronađena' });
+        }
+
+        const usedCount = locationService.countActivitiesForLocation(location.id);
+        return res.render('admin/locations/delete', {
+            title: 'Potvrda brisanja lokacije',
+            activePage: 'locations',
+            error: null,
+            location,
+            usedCount
+        });
+    });
+
+    router.post('/locations/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const location = locationService.findById(req.params.id);
+        if (!location) {
+            return res.status(404).render('errors/404', { title: '404 — Lokacija nije pronađena' });
+        }
+
+        try {
+            locationService.deleteLocation(location.id);
+            req.setFlash('success', `Lokacija "${location.name}" je obrisana.`);
+            return res.redirect('/admin/locations');
+        } catch (err) {
+            const usedCount = locationService.countActivitiesForLocation(location.id);
+            return res.status(400).render('admin/locations/delete', {
+                title: 'Potvrda brisanja lokacije',
+                activePage: 'locations',
+                error: err.message,
+                location,
+                usedCount
+            });
+        }
     });
 
     return router;

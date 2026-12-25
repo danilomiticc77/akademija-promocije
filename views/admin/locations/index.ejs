@@ -1,0 +1,46 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Ukupno lokacija: <strong><%= locations.length %></strong></p>
+    </div>
+    <a href="/admin/locations/new" class="btn-primary btn-inline">Dodaj lokaciju</a>
+</section>
+
+<section class="panel-card table-card">
+    <% if (locations.length === 0) { %>
+        <p>Trenutno nema dodatih lokacija.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Naziv</th>
+                        <th>Adresa</th>
+                        <th>Grad</th>
+                        <th>Broj aktivnosti</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const loc of locations) { %>
+                        <tr>
+                            <td><strong><%= loc.name %></strong></td>
+                            <td><%= loc.address %></td>
+                            <td><%= loc.city %></td>
+                            <td><%= loc.activities_count %></td>
+                            <td class="actions-cell">
+                                <a href="/admin/locations/<%= loc.id %>/edit" class="action-link">Izmeni</a>
+                                <a href="/admin/locations/<%= loc.id %>/delete" class="action-link action-danger">Obriši</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../../partials/footer') %>

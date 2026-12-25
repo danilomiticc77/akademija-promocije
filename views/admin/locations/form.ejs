@@ -1,0 +1,44 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text"><%= isEdit ? 'Izmena podataka postojeće lokacije.' : 'Unos nove lokacije za promotivne aktivnosti.' %></p>
+    </div>
+    <a href="/admin/locations" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="<%= formAction %>" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="name">Naziv lokacije *</label>
+                <input type="text" id="name" name="name" value="<%= formData.name %>" placeholder="npr. Gimnazija Sveti Sava" required>
+            </div>
+
+            <div class="form-group">
+                <label for="city">Grad *</label>
+                <input type="text" id="city" name="city" value="<%= formData.city %>" placeholder="npr. Beograd" required>
+            </div>
+
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="address">Adresa *</label>
+                <input type="text" id="address" name="address" value="<%= formData.address %>" placeholder="npr. Resavska 58" required>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline"><%= isEdit ? 'Sačuvaj izmene' : 'Dodaj lokaciju' %></button>
+            <a href="/admin/locations" class="btn-secondary">Otkaži</a>
+        </div>
+    </form>
+</section>
+
+<%- include('../../partials/footer') %>

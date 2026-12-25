@@ -1,0 +1,42 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Da li ste sigurni da želite da obrišete ovu lokaciju?</p>
+    </div>
+    <a href="/admin/locations" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <div style="margin-bottom: 18px;">
+        <p><strong>Naziv:</strong> <%= location.name %></p>
+        <p><strong>Adresa:</strong> <%= location.address %></p>
+        <p><strong>Grad:</strong> <%= location.city %></p>
+    </div>
+
+    <% if (usedCount > 0) { %>
+        <div class="danger-box" style="margin-bottom: 20px;">
+            Ova lokacija se trenutno koristi u <strong><%= usedCount %></strong> aktivnosti i nije je moguće obrisati dok te aktivnosti ne budu prebačene na drugu lokaciju ili obrisane.
+        </div>
+    <% } else { %>
+        <div class="notice-box" style="margin-bottom: 20px;">
+            Ova lokacija se ne koristi ni u jednoj aktivnosti i može bezbedno da se obriše.
+        </div>
+    <% } %>
+
+    <div class="form-actions">
+        <form method="POST" action="/admin/locations/<%= location.id %>/delete" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-danger">Da, obriši lokaciju</button>
+        </form>
+        <a href="/admin/locations" class="btn-secondary">Otkaži</a>
+    </div>
+</section>
+
+<%- include('../../partials/footer') %>
