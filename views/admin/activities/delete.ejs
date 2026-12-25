@@ -1,0 +1,39 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Da li ste sigurni da želite trajno da obrišete ovu aktivnost?</p>
+    </div>
+    <a href="/admin/activities" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <div style="margin-bottom: 18px;">
+        <p><strong>Naziv:</strong> <%= activity.title %></p>
+        <p><strong>Datum:</strong> <%= activity.activity_date %></p>
+    </div>
+
+    <div class="danger-box" style="margin-bottom: 20px;">
+        <strong>Šta će biti obrisano:</strong>
+        <ul style="margin: 8px 0 0 18px; padding: 0;">
+            <li>Termini aktivnosti: <strong><%= summary.slotsCount %></strong></li>
+            <li>Prijave studenata vezane za ovu aktivnost: <strong><%= summary.registrationsCount %></strong></li>
+        </ul>
+    </div>
+
+    <div class="form-actions">
+        <form method="POST" action="/admin/activities/<%= activity.id %>/delete" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-danger">Da, obriši aktivnost</button>
+        </form>
+        <a href="/admin/activities" class="btn-secondary">Otkaži</a>
+    </div>
+</section>
+
+<%- include('../../partials/footer') %>

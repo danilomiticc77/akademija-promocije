@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Kreira Express ruter za administratorski panel (/admin/*).
  * Sve rute automatski prolaze kroz noCache, requireLogin i requireRole('admin').
  */
-function createAdminRouter({ adminDashboardService, userService, locationService }) {
+function createAdminRouter({ adminDashboardService, userService, locationService, activityService }) {
     const router = express.Router();
 
     // Zaštita na serveru za svaku rutu pod /admin/*
@@ -451,6 +451,240 @@ function createAdminRouter({ adminDashboardService, userService, locationService
                 error: err.message,
                 location,
                 usedCount
+            });
+        }
+    });
+
+    // --- AKTIVNOSTI (lista, kreiranje, izmena, otkazivanje, brisanje) ---
+
+    router.get('/activities', (req, res) => {
+        const filters = {
+            search: cleanText(req.query.search),
+            status: cleanText(req.query.status)
+        };
+        const activities = activityService.listActivities(filters);
+        return res.render('admin/activities/index', {
+            title: 'Promotivne aktivnosti',
+            activePage: 'activities',
+            filters,
+            activities
+        });
+    });
+
+    router.get('/activities/new', (req, res) => {
+        return res.render('admin/activities/form', {
+            title: 'Nova promotivna aktivnost',
+            activePage: 'activities',
+            isEdit: false,
+            formAction: '/admin/activities',
+            error: null,
+            locations: locationService.listLocations(),
+            professors: activityService.listActiveProfessors(),
+            formData: {
+                title: '',
+                description: '',
+                activityDate: '',
+                durationMinutes: '90',
+                locationId: '',
+                professorId: '',
+                plannedCost: '0'
+            }
+        });
+    });
+
+    router.post('/activities', (req, res) => {
+        const body = req.body || {};
+        const formData = {
+            title: cleanText(body.title),
+            description: cleanText(body.description),
+            activityDate: cleanText(body.activityDate),
+            durationMinutes: cleanText(body.durationMinutes),
+            locationId: cleanText(body.locationId),
+            professorId: cleanText(body.professorId),
+            plannedCost: cleanText(body.plannedCost)
+        };
+
+        try {
+            const created = activityService.createActivity(formData, req.currentUser.id);
+            req.setFlash('success', `Aktivnost "${created.title}" je uspešno kreirana.`);
+            return res.redirect('/admin/activities');
+        } catch (err) {
+            return res.status(400).render('admin/activities/form', {
+                title: 'Nova promotivna aktivnost',
+                activePage: 'activities',
+                isEdit: false,
+                formAction: '/admin/activities',
+                error: err.message,
+                locations: locationService.listLocations(),
+                professors: activityService.listActiveProfessors(),
+                formData
+            });
+        }
+    });
+
+    router.get('/activities/:id/edit', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        return res.render('admin/activities/form', {
+            title: 'Izmena aktivnosti',
+            activePage: 'activities',
+            isEdit: true,
+            formAction: `/admin/activities/${activity.id}`,
+            error: null,
+            locations: locationService.listLocations(),
+            professors: activityService.listActiveProfessors(),
+            formData: {
+                title: activity.title,
+                description: activity.description || '',
+                activityDate: activity.activity_date,
+                durationMinutes: String(activity.duration_minutes),
+                locationId: activity.location_id ? String(activity.location_id) : '',
+                professorId: activity.professor_id ? String(activity.professor_id) : '',
+                plannedCost: String(activity.planned_cost)
+            }
+        });
+    });
+
+    router.post('/activities/:id', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const body = req.body || {};
+        const formData = {
+            title: cleanText(body.title),
+            description: cleanText(body.description),
+            activityDate: cleanText(body.activityDate),
+            durationMinutes: cleanText(body.durationMinutes),
+            locationId: cleanText(body.locationId),
+            professorId: cleanText(body.professorId),
+            plannedCost: cleanText(body.plannedCost)
+        };
+
+        try {
+            const updated = activityService.updateActivity(activity.id, formData);
+            req.setFlash('success', `Aktivnost "${updated.title}" je uspešno izmenjena.`);
+            return res.redirect('/admin/activities');
+        } catch (err) {
+            return res.status(400).render('admin/activities/form', {
+                title: 'Izmena aktivnosti',
+                activePage: 'activities',
+                isEdit: true,
+                formAction: `/admin/activities/${activity.id}`,
+                error: err.message,
+                locations: locationService.listLocations(),
+                professors: activityService.listActiveProfessors(),
+                formData
+            });
+        }
+    });
+
+    router.get('/activities/:id/cancel', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const summary = activityService.getDeleteSummary(activity.id);
+        return res.render('admin/activities/cancel', {
+            title: 'Otkazivanje aktivnosti',
+            activePage: 'activities',
+            error: null,
+            activity,
+            summary,
+            reason: ''
+        });
+    });
+
+    router.post('/activities/:id/cancel', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const reason = cleanText(req.body && req.body.reason);
+        try {
+            const result = activityService.cancelActivity(activity.id, reason);
+            req.setFlash(
+                'success',
+                `Aktivnost "${result.activity.title}" je otkazana (poslato obaveštenja: ${result.notifiedCount}).`
+            );
+            return res.redirect('/admin/activities');
+        } catch (err) {
+            const summary = activityService.getDeleteSummary(activity.id);
+            return res.status(400).render('admin/activities/cancel', {
+                title: 'Otkazivanje aktivnosti',
+                activePage: 'activities',
+                error: err.message,
+                activity,
+                summary,
+                reason
+            });
+        }
+    });
+
+    router.get('/activities/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const summary = activityService.getDeleteSummary(activity.id);
+        return res.render('admin/activities/delete', {
+            title: 'Potvrda brisanja aktivnosti',
+            activePage: 'activities',
+            error: null,
+            activity,
+            summary
+        });
+    });
+
+    router.post('/activities/:id/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        try {
+            activityService.deleteActivity(activity.id);
+            req.setFlash('success', `Aktivnost "${activity.title}" je obrisana.`);
+            return res.redirect('/admin/activities');
+        } catch (err) {
+            const summary = activityService.getDeleteSummary(activity.id);
+            return res.status(400).render('admin/activities/delete', {
+                title: 'Potvrda brisanja aktivnosti',
+                activePage: 'activities',
+                error: err.message,
+                activity,
+                summary
             });
         }
     });

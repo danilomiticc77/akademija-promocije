@@ -1,0 +1,36 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Aktivnost: <strong><%= activity.title %></strong> (<%= activity.activity_date %>)</p>
+    </div>
+    <a href="/admin/activities" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <div class="notice-box" style="margin-bottom: 18px;">
+        Svim trenutno prijavljenim studentima (<strong><%= summary.activeRegistrationsCount %></strong>) biće poslato obaveštenje o otkazivanju sa unetim razlogom.
+    </div>
+
+    <form method="POST" action="/admin/activities/<%= activity.id %>/cancel" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-group">
+            <label for="reason">Razlog otkazivanja *</label>
+            <textarea id="reason" name="reason" rows="3" placeholder="Unesite razlog otkazivanja aktivnosti..." required><%= reason %></textarea>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-danger">Potvrdi otkazivanje</button>
+            <a href="/admin/activities" class="btn-secondary">Odustani</a>
+        </div>
+    </form>
+</section>
+
+<%- include('../../partials/footer') %>

@@ -1,0 +1,328 @@
+const { getDatabase } = require('../db/database');
+const {
+    cleanText,
+    isPositiveInt,
+    isNonNegativeNumber,
+    isValidDateString,
+    isDateNotInPast
+} = require('../utils/validation');
+
+const ALLOWED_STATUSES = ['planned', 'completed', 'cancelled'];
+
+/**
+ * Servis za upravljanje promotivnim aktivnostima Akademije.
+ * Svi SQL upiti su statični i parametrizovani (bez spajanja SQL teksta).
+ */
+class ActivityService {
+    constructor(db = getDatabase()) {
+        this.db = db;
+    }
+
+    /**
+     * Vraća listu aktivnosti uz filter po statusu i pretragu po nazivu, sortiranu po datumu.
+     */
+    listActivities(filters = {}) {
+        const status = filters.status && ALLOWED_STATUSES.includes(filters.status) ? filters.status : '';
+        const search = cleanText(filters.search);
+        const searchPattern = `%${search}%`;
+
+        return this.db.prepare(`
+            SELECT
+                a.id,
+                a.title,
+                a.description,
+                a.activity_date,
+                a.duration_minutes,
+                a.location_id,
+                a.planned_cost,
+                a.status,
+                a.professor_id,
+                a.created_by,
+                a.created_at,
+                l.name AS location_name,
+                l.city AS location_city,
+                CASE
+                    WHEN u.id IS NOT NULL THEN u.first_name || ' ' || u.last_name
+                    ELSE NULL
+                END AS professor_name,
+                COALESCE((
+                    SELECT COUNT(*)
+                    FROM registrations r
+                    JOIN time_slots ts ON ts.id = r.slot_id
+                    WHERE ts.activity_id = a.id AND r.status = 'registered'
+                ), 0) AS active_registrations_count,
+                COALESCE((
+                    SELECT SUM(ts.capacity)
+                    FROM time_slots ts
+                    WHERE ts.activity_id = a.id
+                ), 0) AS total_capacity
+            FROM activities a
+            LEFT JOIN locations l ON l.id = a.location_id
+            LEFT JOIN users u ON u.id = a.professor_id
+            WHERE (@status = '' OR a.status = @status)
+              AND (@search = '' OR a.title LIKE @searchPattern)
+            ORDER BY a.activity_date ASC, a.id ASC
+        `).all({ status, search, searchPattern });
+    }
+
+    /**
+     * Pronalazi jednu aktivnost po ID-u sa nazivom lokacije i profesora.
+     */
+    findById(id) {
+        return this.db.prepare(`
+            SELECT
+                a.id,
+                a.title,
+                a.description,
+                a.activity_date,
+                a.duration_minutes,
+                a.location_id,
+                a.planned_cost,
+                a.status,
+                a.professor_id,
+                a.created_by,
+                a.created_at,
+                l.name AS location_name,
+                l.address AS location_address,
+                l.city AS location_city,
+                CASE
+                    WHEN u.id IS NOT NULL THEN u.first_name || ' ' || u.last_name
+                    ELSE NULL
+                END AS professor_name
+            FROM activities a
+            LEFT JOIN locations l ON l.id = a.location_id
+            LEFT JOIN users u ON u.id = a.professor_id
+            WHERE a.id = ?
+        `).get(Number(id)) || null;
+    }
+
+    /**
+     * Vraća listu aktivnih profesora za izbor odgovornog profesora na aktivnosti.
+     */
+    listActiveProfessors() {
+        return this.db.prepare(`
+            SELECT id, first_name, last_name, department
+            FROM users
+            WHERE role = 'professor' AND status = 'active'
+            ORDER BY last_name ASC, first_name ASC
+        `).all();
+    }
+
+    /**
+     * Broji termine i prijave vezane za aktivnost (za ekran potvrde brisanja).
+     */
+    getDeleteSummary(activityId) {
+        const id = Number(activityId);
+        const slotsCount = this.db
+            .prepare('SELECT COUNT(*) AS cnt FROM time_slots WHERE activity_id = ?')
+            .get(id).cnt;
+        const registrationsCount = this.db.prepare(`
+            SELECT COUNT(*) AS cnt
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            WHERE ts.activity_id = ?
+        `).get(id).cnt;
+        const activeRegistrationsCount = this.db.prepare(`
+            SELECT COUNT(*) AS cnt
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            WHERE ts.activity_id = ? AND r.status = 'registered'
+        `).get(id).cnt;
+
+        return { slotsCount, registrationsCount, activeRegistrationsCount };
+    }
+
+    /**
+     * Validira polja aktivnosti pre upisa ili izmene.
+     */
+    _validateActivityData(data, { requireFutureDate = false } = {}) {
+        const title = cleanText(data.title);
+        const description = cleanText(data.description) || null;
+        const activityDate = cleanText(data.activityDate);
+        const durationRaw = data.durationMinutes;
+        const costRaw = data.plannedCost === '' || data.plannedCost === undefined ? '0' : data.plannedCost;
+        const locationId = data.locationId ? Number(data.locationId) : null;
+        const professorId = data.professorId ? Number(data.professorId) : null;
+
+        if (!title) {
+            throw new Error('Naziv aktivnosti je obavezan.');
+        }
+        if (title.length > 150) {
+            throw new Error('Naziv aktivnosti ne sme biti duži od 150 karaktera.');
+        }
+        if (!isValidDateString(activityDate)) {
+            throw new Error('Unesite ispravan datum aktivnosti (GGGG-MM-DD).');
+        }
+        if (requireFutureDate && !isDateNotInPast(activityDate)) {
+            throw new Error('Datum nove planirane aktivnosti ne može biti u prošlosti.');
+        }
+        if (!isPositiveInt(durationRaw)) {
+            throw new Error('Trajanje aktivnosti mora biti ceo pozitivan broj (u minutima).');
+        }
+        if (!isNonNegativeNumber(costRaw)) {
+            throw new Error('Predviđeni trošak ne može biti negativan broj.');
+        }
+
+        if (locationId !== null) {
+            if (!isPositiveInt(locationId)) {
+                throw new Error('Izabrana lokacija nije ispravna.');
+            }
+            const loc = this.db.prepare('SELECT id FROM locations WHERE id = ?').get(locationId);
+            if (!loc) {
+                throw new Error('Izabrana lokacija ne postoji.');
+            }
+        }
+
+        if (professorId !== null) {
+            if (!isPositiveInt(professorId)) {
+                throw new Error('Izabrani profesor nije ispravan.');
+            }
+            const prof = this.db
+                .prepare("SELECT id FROM users WHERE id = ? AND role = 'professor' AND status = 'active'")
+                .get(professorId);
+            if (!prof) {
+                throw new Error('Izabrani profesor ne postoji ili nije aktivan.');
+            }
+        }
+
+        return {
+            title,
+            description,
+            activityDate,
+            durationMinutes: Number(durationRaw),
+            locationId,
+            plannedCost: Number(costRaw),
+            professorId
+        };
+    }
+
+    /**
+     * Kreira novu planiranu promotivnu aktivnost.
+     */
+    createActivity(data, createdByAdminId = null) {
+        const clean = this._validateActivityData(data, { requireFutureDate: true });
+
+        const result = this.db.prepare(`
+            INSERT INTO activities (
+                title, description, activity_date, duration_minutes,
+                location_id, planned_cost, status, professor_id, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?)
+        `).run(
+            clean.title,
+            clean.description,
+            clean.activityDate,
+            clean.durationMinutes,
+            clean.locationId,
+            clean.plannedCost,
+            clean.professorId,
+            createdByAdminId ? Number(createdByAdminId) : null
+        );
+
+        return this.findById(result.lastInsertRowid);
+    }
+
+    /**
+     * Menja postojeću aktivnost (osnovni podaci, datum, trajanje, lokacija, trošak, profesor).
+     */
+    updateActivity(id, data) {
+        const existing = this.findById(id);
+        if (!existing) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+
+        const clean = this._validateActivityData(data, { requireFutureDate: false });
+
+        this.db.prepare(`
+            UPDATE activities
+            SET title = ?, description = ?, activity_date = ?, duration_minutes = ?,
+                location_id = ?, planned_cost = ?, professor_id = ?
+            WHERE id = ?
+        `).run(
+            clean.title,
+            clean.description,
+            clean.activityDate,
+            clean.durationMinutes,
+            clean.locationId,
+            clean.plannedCost,
+            clean.professorId,
+            existing.id
+        );
+
+        return this.findById(existing.id);
+    }
+
+    /**
+     * Otkazuje aktivnost uz obavezan razlog i šalje obaveštenje svim prijavljenim studentima.
+     */
+    cancelActivity(id, reason) {
+        const existing = this.findById(id);
+        if (!existing) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+        if (existing.status === 'completed') {
+            throw new Error('Završenu aktivnost nije moguće otkazati.');
+        }
+        if (existing.status === 'cancelled') {
+            throw new Error('Aktivnost je već otkazana.');
+        }
+
+        const cleanReason = cleanText(reason);
+        if (!cleanReason) {
+            throw new Error('Razlog otkazivanja je obavezan.');
+        }
+
+        let notifiedCount = 0;
+
+        const runCancel = this.db.transaction(() => {
+            this.db.prepare("UPDATE activities SET status = 'cancelled' WHERE id = ?")
+                .run(existing.id);
+
+            // Prikupljamo jedinstvene studente koji imaju aktivnu prijavu na bilo kom terminu ove aktivnosti
+            const students = this.db.prepare(`
+                SELECT DISTINCT r.student_id
+                FROM registrations r
+                JOIN time_slots ts ON ts.id = r.slot_id
+                WHERE ts.activity_id = ? AND r.status = 'registered'
+            `).all(existing.id);
+
+            // TODO (Faza 5): Ovde ćemo direktan upis zameniti obrascima Factory Method (obaveštenja)
+            // i Observer (automatska reakcija na događaj otkazivanja aktivnosti).
+            const insertNotification = this.db.prepare(`
+                INSERT INTO notifications (user_id, type, message, is_read)
+                VALUES (?, 'activity_cancelled', ?, 0)
+            `);
+            const message = `Aktivnost "${existing.title}" je otkazana. Razlog: ${cleanReason}`;
+
+            for (const row of students) {
+                insertNotification.run(row.student_id, message);
+                notifiedCount++;
+            }
+        });
+
+        runCancel();
+
+        return {
+            activity: this.findById(existing.id),
+            notifiedCount
+        };
+    }
+
+    /**
+     * Briše samo planiranu ili otkazanu aktivnost (završene se čuvaju radi evidencije).
+     * Brisanjem aktivnosti automatski se brišu i njeni termini i prijave.
+     */
+    deleteActivity(id) {
+        const existing = this.findById(id);
+        if (!existing) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+        if (existing.status === 'completed') {
+            throw new Error('Završenu aktivnost nije moguće obrisati jer se čuva evidencija realizacije.');
+        }
+
+        this.db.prepare('DELETE FROM activities WHERE id = ?').run(existing.id);
+        return { deleted: true, id: existing.id };
+    }
+}
+
+module.exports = ActivityService;

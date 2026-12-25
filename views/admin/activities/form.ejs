@@ -1,0 +1,88 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text"><%= isEdit ? 'Izmena podataka postojeće promotivne aktivnosti.' : 'Unos nove planirane promotivne aktivnosti Akademije.' %></p>
+    </div>
+    <a href="/admin/activities" class="btn-secondary">Nazad na listu</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="<%= formAction %>" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-section">
+            <h2>Osnovne informacije</h2>
+            <p class="section-hint">Naziv i kratak opis promotivne aktivnosti.</p>
+
+            <div class="form-group">
+                <label for="title">Naziv aktivnosti *</label>
+                <input type="text" id="title" name="title" value="<%= formData.title %>" placeholder="npr. Poseta Gimnaziji Sveti Sava" required>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+                <label for="description">Opis</label>
+                <textarea id="description" name="description" rows="3" placeholder="Kratke napomene i plan aktivnosti..."><%= formData.description %></textarea>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h2>Termin, lokacija i trošak</h2>
+            <p class="section-hint">Datum nove planirane aktivnosti ne može biti u prošlosti.</p>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="activityDate">Datum aktivnosti *</label>
+                    <input type="date" id="activityDate" name="activityDate" value="<%= formData.activityDate %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="durationMinutes">Trajanje (minuti) *</label>
+                    <input type="number" id="durationMinutes" name="durationMinutes" min="1" step="1" value="<%= formData.durationMinutes %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="locationId">Lokacija</label>
+                    <select id="locationId" name="locationId">
+                        <option value="">— Bez izabrane lokacije —</option>
+                        <% for (const loc of locations) { %>
+                            <option value="<%= loc.id %>" <%= String(formData.locationId) === String(loc.id) ? 'selected' : '' %>>
+                                <%= loc.name %> (<%= loc.city %>)
+                            </option>
+                        <% } %>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="professorId">Odgovorni profesor</label>
+                    <select id="professorId" name="professorId">
+                        <option value="">— Nije dodeljen —</option>
+                        <% for (const p of professors) { %>
+                            <option value="<%= p.id %>" <%= String(formData.professorId) === String(p.id) ? 'selected' : '' %>>
+                                <%= p.first_name %> <%= p.last_name %> (<%= p.department || 'Bez katedre' %>)
+                            </option>
+                        <% } %>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="plannedCost">Predviđeni trošak (RSD) *</label>
+                    <input type="number" id="plannedCost" name="plannedCost" min="0" step="0.01" value="<%= formData.plannedCost %>" required>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline"><%= isEdit ? 'Sačuvaj izmene' : 'Kreiraj aktivnost' %></button>
+            <a href="/admin/activities" class="btn-secondary">Otkaži</a>
+        </div>
+    </form>
+</section>
+
+<%- include('../../partials/footer') %>
