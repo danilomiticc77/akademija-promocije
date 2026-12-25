@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<%
+    const statusLabels = { planned: 'Planirana', completed: 'Završena', cancelled: 'Otkazana' };
+%>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">Pregled aktivnosti za koje ste zaduženi i osnovna statistika realizacije.</p>
+</section>
+
+<section class="panel-card table-card">
+    <% if (activities.length === 0) { %>
+        <p>Trenutno vam nije dodeljena nijedna aktivnost.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Aktivnost</th>
+                        <th>Datum</th>
+                        <th>Status</th>
+                        <th>Termina</th>
+                        <th>Kapacitet</th>
+                        <th>Prijavljeni</th>
+                        <th>Otkazani</th>
+                        <th>Uklonjeni</th>
+                        <th>Popunjenost</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const a of activities) { %>
+                        <tr>
+                            <td><a href="/professor/my-activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a></td>
+                            <td><%= a.activity_date %></td>
+                            <td><%= statusLabels[a.status] || a.status %></td>
+                            <td><%= a.slots_count %></td>
+                            <td><%= a.total_capacity %></td>
+                            <td><%= a.registered_count %></td>
+                            <td><%= a.cancelled_count %></td>
+                            <td><%= a.removed_count %></td>
+                            <td><strong><%= a.fillPercent %>%</strong></td>
+                            <td><a href="/professor/my-activities/<%= a.id %>" class="action-link">Detalji</a></td>
+                        </tr>
+                    <% } %>
+                </tbody>
+                <tfoot>
+                    <tr style="background: var(--canvas); font-weight: 700;">
+                        <td colspan="3">UKUPNO</td>
+                        <td><%= totals.slotsCount %></td>
+                        <td><%= totals.totalCapacity %></td>
+                        <td><%= totals.registeredCount %></td>
+                        <td><%= totals.cancelledCount %></td>
+                        <td><%= totals.removedCount %></td>
+                        <td><%= totals.fillPercent %>%</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>

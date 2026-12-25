@@ -581,6 +581,143 @@ class ActivityService {
 
         return this.findById(existing.id);
     }
+
+    // --- PROFESORSKI PREGLEDI I STATISTIKA REALIZACIJE ---
+
+    /**
+     * Lista svih planiranih aktivnosti za profesora sa terminima (dostupna/popunjena)
+     * i oznakom da li je profesor zadužen za aktivnost.
+     */
+    listPlannedActivitiesForProfessor(professorId) {
+        const activities = this.db.prepare(`
+            SELECT
+                a.id, a.title, a.activity_date, a.duration_minutes, a.professor_id,
+                l.name AS location_name, l.city AS location_city,
+                CASE WHEN u.id IS NOT NULL THEN u.first_name || ' ' || u.last_name ELSE 'Nije dodeljen' END AS professor_name
+            FROM activities a
+            LEFT JOIN locations l ON l.id = a.location_id
+            LEFT JOIN users u ON u.id = a.professor_id
+            WHERE a.status = 'planned'
+            ORDER BY a.activity_date ASC, a.id ASC
+        `).all();
+
+        return activities.map((act) => {
+            const slots = this.listSlotsForActivity(act.id);
+            const totalFree = slots.reduce((sum, s) => sum + Math.max(0, s.available_spots), 0);
+            return {
+                ...act,
+                isMine: Number(act.professor_id) === Number(professorId),
+                slots,
+                totalFree
+            };
+        });
+    }
+
+    /**
+     * Lista profesorovih aktivnosti sa osnovnom statistikom realizacije i ukupnim zbirom.
+     */
+    listProfessorActivitiesWithStats(professorId) {
+        const rows = this.db.prepare(`
+            SELECT
+                a.id,
+                a.title,
+                a.activity_date,
+                a.status,
+                (SELECT COUNT(*) FROM time_slots ts WHERE ts.activity_id = a.id) AS slots_count,
+                COALESCE((SELECT SUM(ts.capacity) FROM time_slots ts WHERE ts.activity_id = a.id), 0) AS total_capacity,
+                COALESCE((
+                    SELECT COUNT(*) FROM registrations r
+                    JOIN time_slots ts ON ts.id = r.slot_id
+                    WHERE ts.activity_id = a.id AND r.status = 'registered'
+                ), 0) AS registered_count,
+                COALESCE((
+                    SELECT COUNT(*) FROM registrations r
+                    JOIN time_slots ts ON ts.id = r.slot_id
+                    WHERE ts.activity_id = a.id AND r.status = 'cancelled'
+                ), 0) AS cancelled_count,
+                COALESCE((
+                    SELECT COUNT(*) FROM registrations r
+                    JOIN time_slots ts ON ts.id = r.slot_id
+                    WHERE ts.activity_id = a.id AND r.status = 'removed'
+                ), 0) AS removed_count
+            FROM activities a
+            WHERE a.professor_id = ?
+            ORDER BY a.activity_date DESC, a.id DESC
+        `).all(Number(professorId));
+
+        const items = rows.map((row) => ({
+            ...row,
+            fillPercent: row.total_capacity > 0
+                ? Math.round((row.registered_count / row.total_capacity) * 100)
+                : 0
+        }));
+
+        const totals = items.reduce((acc, row) => ({
+            slotsCount: acc.slotsCount + row.slots_count,
+            totalCapacity: acc.totalCapacity + row.total_capacity,
+            registeredCount: acc.registeredCount + row.registered_count,
+            cancelledCount: acc.cancelledCount + row.cancelled_count,
+            removedCount: acc.removedCount + row.removed_count
+        }), { slotsCount: 0, totalCapacity: 0, registeredCount: 0, cancelledCount: 0, removedCount: 0 });
+
+        totals.fillPercent = totals.totalCapacity > 0
+            ? Math.round((totals.registeredCount / totals.totalCapacity) * 100)
+            : 0;
+
+        return { items, totals };
+    }
+
+    /**
+     * Vraća učesnike aktivnosti sa ID-em povratne informacije i statusom provere.
+     */
+    listParticipantsWithFeedback(activityId) {
+        return this.db.prepare(`
+            SELECT
+                r.id AS registration_id,
+                r.slot_id,
+                r.status AS registration_status,
+                r.reason,
+                r.registered_at,
+                u.id AS student_id,
+                u.first_name || ' ' || u.last_name AS student_name,
+                u.username AS student_username,
+                u.study_program,
+                ts.start_time,
+                ts.end_time,
+                pf.id AS feedback_id,
+                pf.confirmed AS feedback_confirmed,
+                pf.comment AS feedback_comment,
+                pf.checked_by AS feedback_checked_by
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            JOIN users u ON u.id = r.student_id
+            LEFT JOIN participation_feedback pf ON pf.registration_id = r.id
+            WHERE ts.activity_id = ?
+            ORDER BY ts.start_time ASC, u.last_name ASC, u.first_name ASC
+        `).all(Number(activityId));
+    }
+
+    /**
+     * Pretražuje aktivne studente po imenu, prezimenu ili korisničkom imenu.
+     */
+    searchActiveStudents(search = '') {
+        const clean = cleanText(search);
+        const pattern = `%${clean}%`;
+        return this.db.prepare(`
+            SELECT id, first_name, last_name, username, study_program
+            FROM users
+            WHERE role = 'student' AND status = 'active'
+              AND (
+                  @clean = ''
+                  OR first_name LIKE @pattern
+                  OR last_name LIKE @pattern
+                  OR (first_name || ' ' || last_name) LIKE @pattern
+                  OR username LIKE @pattern
+              )
+            ORDER BY last_name ASC, first_name ASC
+            LIMIT 25
+        `).all({ clean, pattern });
+    }
 }
 
 module.exports = ActivityService;

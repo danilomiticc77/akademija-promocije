@@ -1,0 +1,53 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Korisničko ime: <strong><%= currentUser.username %></strong> • Uloga: <strong><%= roleLabel %></strong></p>
+    </div>
+    <a href="/change-password" class="btn-secondary">Promeni lozinku</a>
+</section>
+
+<section class="panel-card form-card">
+    <% if (error) { %>
+        <div class="alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/professor/profile" class="structured-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="firstName">Ime *</label>
+                <input type="text" id="firstName" name="firstName" value="<%= formData.firstName %>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="lastName">Prezime *</label>
+                <input type="text" id="lastName" name="lastName" value="<%= formData.lastName %>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email adresa *</label>
+                <input type="email" id="email" name="email" value="<%= formData.email %>" required>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Telefon</label>
+                <input type="text" id="phone" name="phone" value="<%= formData.phone %>">
+            </div>
+
+            <div class="form-group">
+                <label for="department">Katedra *</label>
+                <input type="text" id="department" name="department" value="<%= formData.department %>" required>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary btn-inline">Sačuvaj promene</button>
+        </div>
+    </form>
+</section>
+
+<%- include('../partials/footer') %>

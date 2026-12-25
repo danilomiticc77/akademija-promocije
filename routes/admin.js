@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Kreira Express ruter za administratorski panel (/admin/*).
  * Sve rute automatski prolaze kroz noCache, requireLogin i requireRole('admin').
  */
-function createAdminRouter({ adminDashboardService, userService, locationService, activityService }) {
+function createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService }) {
     const router = express.Router();
 
     // Zaštita na serveru za svaku rutu pod /admin/*
@@ -704,7 +704,7 @@ function createAdminRouter({ adminDashboardService, userService, locationService
 
     function renderActivityDetail(res, activity, extras = {}, statusCode = 200) {
         const slots = activityService.listSlotsForActivity(activity.id);
-        const participants = activityService.listParticipantsByActivity(activity.id);
+        const participants = activityService.listParticipantsWithFeedback(activity.id);
         const { items: expenses, totalActualCost } = activityService.listExpensesForActivity(activity.id);
         const costDifference = Number(activity.planned_cost || 0) - totalActualCost;
 
@@ -927,6 +927,25 @@ function createAdminRouter({ adminDashboardService, userService, locationService
         activityService.deleteSlot(activity.id, slot.id);
         req.setFlash('success', 'Termin je uspešno obrisan.');
         return res.redirect(`/admin/activities/${activity.id}`);
+    });
+
+    // Provera povratne informacije / potvrde učešća studenta od strane administratora
+    router.post('/feedback/:feedbackId/verify', (req, res) => {
+        if (!isPositiveInt(req.params.feedbackId)) {
+            return res.status(404).render('errors/404', { title: '404 — Povratna informacija nije pronađena' });
+        }
+
+        try {
+            feedbackService.verifyFeedback(req.params.feedbackId, req.currentUser);
+            req.setFlash('success', 'Učešće studenta je označeno kao provereno.');
+        } catch (err) {
+            req.setFlash('error', err.message);
+        }
+
+        const backTo = req.body && isPositiveInt(req.body.activityId)
+            ? `/admin/activities/${Number(req.body.activityId)}`
+            : '/admin/completed';
+        return res.redirect(backTo);
     });
 
     return router;

@@ -20,6 +20,7 @@ const { flashMessages } = require('./middleware/flash');
 const createAuthRouter = require('./routes/auth');
 const createAdminRouter = require('./routes/admin');
 const createStudentRouter = require('./routes/student');
+const createProfessorRouter = require('./routes/professor');
 const createMessagesRouter = require('./routes/messages');
 const createPanelsRouter = require('./routes/panels');
 
@@ -107,8 +108,9 @@ function createApp(options = {}) {
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
-    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService }));
+    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService }));
     app.use('/student', createStudentRouter({ registrationService, feedbackService, userService }));
+    app.use('/professor', createProfessorRouter({ activityService, registrationService, feedbackService, userService }));
     app.use('/messages', createMessagesRouter({ messageService }));
     app.use('/', createPanelsRouter({ registrationService, notificationService }));
 

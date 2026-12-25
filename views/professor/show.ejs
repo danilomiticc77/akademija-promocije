@@ -1,0 +1,181 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<%
+    const statusLabels = { planned: 'Planirana', completed: 'Završena', cancelled: 'Otkazana' };
+    const regStatusLabels = { registered: 'Prijavljen', cancelled: 'Otkazano', removed: 'Uklonjen' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= activity.title %></h1>
+        <p class="welcome-text">
+            <%= activity.activity_date %> • <%= statusLabels[activity.status] || activity.status %>
+        </p>
+    </div>
+    <a href="/professor/my-activities" class="btn-secondary">Nazad na moje aktivnosti</a>
+</section>
+
+<section class="panel-card table-card" style="margin-bottom: 20px;">
+    <div class="card-section-header">
+        <h2>Termini i kapacitet</h2>
+    </div>
+    <% if (slots.length === 0) { %>
+        <p style="padding: 20px 24px;">Nema definisanih termina za ovu aktivnost.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Termin</th>
+                        <th>Kapacitet</th>
+                        <th>Prijavljeno</th>
+                        <th>Slobodno</th>
+                        <% if (activity.status === 'planned') { %>
+                            <th>Izmena kapaciteta</th>
+                        <% } %>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const s of slots) { %>
+                        <tr>
+                            <td><strong><%= s.start_time %>–<%= s.end_time %></strong></td>
+                            <td><%= s.capacity %></td>
+                            <td><%= s.active_registrations_count %></td>
+                            <td>
+                                <span class="status-badge status-<%= s.available_spots > 0 ? 'active' : 'blocked' %>">
+                                    <%= s.available_spots %>
+                                </span>
+                            </td>
+                            <% if (activity.status === 'planned') { %>
+                                <td>
+                                    <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>" style="display:flex; gap:8px; align-items:center; margin:0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <input type="number" name="capacity" min="1" step="1" value="<%= s.capacity %>" style="width:80px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;" required>
+                                        <button type="submit" class="btn-primary btn-inline" style="padding:6px 10px; font-size:12px;">Sačuvaj</button>
+                                    </form>
+                                </td>
+                            <% } %>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<% if (activity.status === 'planned' && slots.length > 0) { %>
+    <section class="panel-card form-card" style="margin-bottom: 20px;">
+        <h2>Prijavi / pozovi studenta</h2>
+        <form method="GET" action="/professor/my-activities/<%= activity.id %>" class="filter-form" style="margin-bottom: 16px;">
+            <div class="filter-field filter-search">
+                <label for="search">Pretraga aktivnih studenata</label>
+                <input type="text" id="search" name="search" value="<%= studentSearch %>" placeholder="Ime, prezime ili korisničko ime...">
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn-secondary">Pretraži</button>
+            </div>
+        </form>
+
+        <% if (students.length > 0) { %>
+            <form method="POST" action="/professor/slots/<%= slots[0].id %>/register" id="inviteForm" class="filter-form" style="align-items: flex-end;">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="filter-field filter-search">
+                    <label for="studentId">Student *</label>
+                    <select id="studentId" name="studentId" required>
+                        <% for (const st of students) { %>
+                            <option value="<%= st.id %>"><%= st.first_name %> <%= st.last_name %> (<%= st.username %> — <%= st.study_program || 'bez smera' %>)</option>
+                        <% } %>
+                    </select>
+                </div>
+                <div class="filter-field">
+                    <label for="inviteSlot">Termin *</label>
+                    <select id="inviteSlot" onchange="document.getElementById('inviteForm').action = '/professor/slots/' + this.value + '/register';">
+                        <% for (const s of slots) { %>
+                            <option value="<%= s.id %>"><%= s.start_time %>–<%= s.end_time %> (slobodno: <%= s.available_spots %>)</option>
+                        <% } %>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn-primary btn-inline">Prijavi studenta</button>
+                </div>
+            </form>
+        <% } else { %>
+            <p style="color: var(--muted);">Nema aktivnih studenata koji odgovaraju pretrazi.</p>
+        <% } %>
+    </section>
+<% } %>
+
+<section class="panel-card table-card">
+    <div class="card-section-header">
+        <h2>Prijavljeni studenti i učešće (<%= participants.length %>)</h2>
+    </div>
+    <% if (participants.length === 0) { %>
+        <p style="padding: 20px 24px;">Trenutno nema prijavljenih studenata.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Termin</th>
+                        <th>Student</th>
+                        <th>Studijski program</th>
+                        <th>Status</th>
+                        <th>Razlog / Utisak</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const p of participants) { %>
+                        <tr>
+                            <td><%= p.start_time %>–<%= p.end_time %></td>
+                            <td><strong><%= p.student_name %></strong></td>
+                            <td><%= p.study_program || '—' %></td>
+                            <td>
+                                <span class="status-badge status-<%= p.registration_status === 'registered' ? 'active' : (p.registration_status === 'removed' ? 'blocked' : 'inactive') %>">
+                                    <%= regStatusLabels[p.registration_status] || p.registration_status %>
+                                </span>
+                            </td>
+                            <td style="white-space: normal; min-width: 200px;">
+                                <% if (p.reason) { %>
+                                    <small>Razlog: <%= p.reason %></small>
+                                <% } else if (p.feedback_id) { %>
+                                    <small>
+                                        Potvrdio: <%= p.feedback_confirmed === 'da' ? 'Da' : 'Ne' %>
+                                        <% if (p.feedback_comment) { %> • <%= p.feedback_comment %><% } %>
+                                    </small>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                            <td style="white-space: normal; min-width: 220px;">
+                                <% if (activity.status === 'planned' && p.registration_status === 'registered') { %>
+                                    <form method="POST" action="/professor/registrations/<%= p.registration_id %>/remove" onsubmit="return confirm('Da li ste sigurni da želite da uklonite studenta?');" style="display:flex; flex-direction:column; gap:6px; margin:0;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <input type="hidden" name="activityId" value="<%= activity.id %>">
+                                        <input type="text" name="reason" placeholder="Razlog uklanjanja *" required style="padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:12px;">
+                                        <button type="submit" class="btn-danger" style="padding:6px 10px; font-size:12px;">Ukloni studenta</button>
+                                    </form>
+                                <% } else if (activity.status === 'completed' && p.feedback_id) { %>
+                                    <% if (p.feedback_checked_by) { %>
+                                        <span class="status-badge status-active">Provereno</span>
+                                    <% } else { %>
+                                        <form method="POST" action="/professor/feedback/<%= p.feedback_id %>/verify" style="margin:0;">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <input type="hidden" name="activityId" value="<%= activity.id %>">
+                                            <button type="submit" class="btn-primary btn-inline" style="padding:6px 10px; font-size:12px;">Označi kao provereno</button>
+                                        </form>
+                                    <% } %>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>

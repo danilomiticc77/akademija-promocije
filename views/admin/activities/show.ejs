@@ -164,7 +164,23 @@
                             </td>
                             <td><%= String(p.registered_at || '').slice(0, 10) %></td>
                             <% if (activity.status === 'completed') { %>
-                                <td><%= p.feedback_confirmed ? (p.feedback_confirmed === 'da' ? 'Potvrđeno' : 'Nije učestvovao') : 'Nije uneto' %></td>
+                                <td>
+                                    <% if (p.feedback_id) { %>
+                                        <%= p.feedback_confirmed === 'da' ? 'Potvrđeno' : 'Nije učestvovao' %>
+                                        <span class="status-badge status-<%= p.feedback_checked_by ? 'active' : 'inactive' %>" style="margin-left: 6px;">
+                                            <%= p.feedback_checked_by ? 'Provereno' : 'Čeka proveru' %>
+                                        </span>
+                                        <% if (!p.feedback_checked_by) { %>
+                                            <form method="POST" action="/admin/feedback/<%= p.feedback_id %>/verify" style="display:inline; margin-left:6px;">
+                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                <input type="hidden" name="activityId" value="<%= activity.id %>">
+                                                <button type="submit" class="action-link" style="border:0; background:none; padding:0; cursor:pointer;">Proveri</button>
+                                            </form>
+                                        <% } %>
+                                    <% } else { %>
+                                        Nije uneto
+                                    <% } %>
+                                </td>
                                 <td><%= p.feedback_comment || '—' %></td>
                             <% } %>
                         </tr>

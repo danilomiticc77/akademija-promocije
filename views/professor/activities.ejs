@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">Pregled svih planiranih aktivnosti Akademije i stanja popunjenosti po terminima.</p>
+</section>
+
+<section class="panel-card table-card">
+    <% if (activities.length === 0) { %>
+        <p>Trenutno nema planiranih aktivnosti.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Aktivnost</th>
+                        <th>Datum</th>
+                        <th>Lokacija</th>
+                        <th>Odgovorni profesor</th>
+                        <th>Status termina</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const a of activities) { %>
+                        <tr>
+                            <td>
+                                <strong><%= a.title %></strong>
+                                <% if (a.isMine) { %>
+                                    <span class="role-pill">Moja aktivnost</span>
+                                <% } %>
+                            </td>
+                            <td><%= a.activity_date %></td>
+                            <td><%= a.location_name ? `${a.location_name} (${a.location_city})` : 'Nije dodeljena' %></td>
+                            <td><%= a.professor_name %></td>
+                            <td style="white-space: normal;">
+                                <% if (a.slots.length === 0) { %>
+                                    <small>Nema termina</small>
+                                <% } else { %>
+                                    <% for (const s of a.slots) { %>
+                                        <div style="margin-bottom: 4px;">
+                                            <small><%= s.start_time %>–<%= s.end_time %>:</small>
+                                            <span class="status-badge status-<%= s.available_spots > 0 ? 'active' : 'blocked' %>">
+                                                <%= s.available_spots > 0 ? `Dostupna (${s.available_spots})` : 'Popunjena' %>
+                                            </span>
+                                        </div>
+                                    <% } %>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (a.isMine) { %>
+                                    <a href="/professor/my-activities/<%= a.id %>" class="action-link">Upravljaj</a>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<%- include('../partials/footer') %>
