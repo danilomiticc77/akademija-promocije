@@ -64,7 +64,9 @@
                 <tbody>
                     <% for (const a of activities) { %>
                         <tr>
-                            <td><strong><%= a.title %></strong></td>
+                            <td>
+                                <a href="/admin/activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a>
+                            </td>
                             <td><%= a.activity_date %></td>
                             <td><%= a.location_name ? `${a.location_name} (${a.location_city})` : 'Nije dodeljena' %></td>
                             <td><%= a.professor_name || 'Nije dodeljen' %></td>
@@ -76,6 +78,7 @@
                                 </span>
                             </td>
                             <td class="actions-cell">
+                                <a href="/admin/activities/<%= a.id %>" class="action-link">Termini</a>
                                 <a href="/admin/activities/<%= a.id %>/edit" class="action-link">Izmeni</a>
                                 <% if (a.status === 'planned') { %>
                                     <a href="/admin/activities/<%= a.id %>/cancel" class="action-link action-danger">Otkaži</a>

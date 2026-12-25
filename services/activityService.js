@@ -4,7 +4,8 @@ const {
     isPositiveInt,
     isNonNegativeNumber,
     isValidDateString,
-    isDateNotInPast
+    isDateNotInPast,
+    isValidTimeString
 } = require('../utils/validation');
 
 const ALLOWED_STATUSES = ['planned', 'completed', 'cancelled'];
@@ -322,6 +323,139 @@ class ActivityService {
 
         this.db.prepare('DELETE FROM activities WHERE id = ?').run(existing.id);
         return { deleted: true, id: existing.id };
+    }
+
+    // --- TERMINI (time_slots) I KAPACITETI ---
+
+    /**
+     * Vraća sve termine za datu aktivnost sa dinamički izračunatim slobodnim mestima.
+     */
+    listSlotsForActivity(activityId) {
+        return this.db.prepare(`
+            SELECT
+                ts.id,
+                ts.activity_id,
+                ts.start_time,
+                ts.end_time,
+                ts.capacity,
+                COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS active_registrations_count,
+                COUNT(r.id) AS total_registrations_count,
+                ts.capacity - COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS available_spots
+            FROM time_slots ts
+            LEFT JOIN registrations r ON r.slot_id = ts.id
+            WHERE ts.activity_id = ?
+            GROUP BY ts.id
+            ORDER BY ts.start_time ASC, ts.id ASC
+        `).all(Number(activityId));
+    }
+
+    /**
+     * Pronalazi jedan termin (po slotId i activityId) sa brojem aktivnih i ukupnih prijava.
+     */
+    findSlotById(slotId, activityId = null) {
+        const row = this.db.prepare(`
+            SELECT
+                ts.id,
+                ts.activity_id,
+                ts.start_time,
+                ts.end_time,
+                ts.capacity,
+                COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS active_registrations_count,
+                COUNT(r.id) AS total_registrations_count,
+                ts.capacity - COUNT(CASE WHEN r.status = 'registered' THEN 1 END) AS available_spots
+            FROM time_slots ts
+            LEFT JOIN registrations r ON r.slot_id = ts.id
+            WHERE ts.id = ?
+              AND (? IS NULL OR ts.activity_id = ?)
+            GROUP BY ts.id
+        `).get(Number(slotId), activityId === null ? null : Number(activityId), activityId === null ? null : Number(activityId));
+
+        return row || null;
+    }
+
+    /**
+     * Validira polja termina (početno/završno vreme i kapacitet).
+     */
+    _validateSlotData(data) {
+        const startTime = cleanText(data.startTime);
+        const endTime = cleanText(data.endTime);
+        const capacityRaw = data.capacity;
+
+        if (!isValidTimeString(startTime) || !isValidTimeString(endTime)) {
+            throw new Error('Unesite ispravno vreme početka i kraja (format HH:MM).');
+        }
+        if (startTime >= endTime) {
+            throw new Error('Vreme početka mora biti pre vremena kraja termina.');
+        }
+        if (!isPositiveInt(capacityRaw)) {
+            throw new Error('Kapacitet mora biti ceo broj veći od 0.');
+        }
+
+        return {
+            startTime,
+            endTime,
+            capacity: Number(capacityRaw)
+        };
+    }
+
+    /**
+     * Dodaje novi termin aktivnosti.
+     */
+    createSlot(activityId, data) {
+        const activity = this.findById(activityId);
+        if (!activity) {
+            throw new Error('Aktivnost nije pronađena.');
+        }
+        if (activity.status === 'completed') {
+            throw new Error('Nije moguće dodavati termine na završenu aktivnost.');
+        }
+
+        const clean = this._validateSlotData(data);
+        const result = this.db.prepare(`
+            INSERT INTO time_slots (activity_id, start_time, end_time, capacity)
+            VALUES (?, ?, ?, ?)
+        `).run(activity.id, clean.startTime, clean.endTime, clean.capacity);
+
+        return this.findSlotById(result.lastInsertRowid, activity.id);
+    }
+
+    /**
+     * Menja termin i sprečava smanjenje kapaciteta ispod broja aktivno prijavljenih studenata.
+     */
+    updateSlot(activityId, slotId, data) {
+        const slot = this.findSlotById(slotId, activityId);
+        if (!slot) {
+            throw new Error('Termin nije pronađen.');
+        }
+
+        const clean = this._validateSlotData(data);
+        if (clean.capacity < slot.active_registrations_count) {
+            throw new Error(
+                `Kapacitet ne može biti manji od broja već prijavljenih studenata (${slot.active_registrations_count}).`
+            );
+        }
+
+        this.db.prepare(`
+            UPDATE time_slots
+            SET start_time = ?, end_time = ?, capacity = ?
+            WHERE id = ? AND activity_id = ?
+        `).run(clean.startTime, clean.endTime, clean.capacity, slot.id, Number(activityId));
+
+        return this.findSlotById(slot.id, activityId);
+    }
+
+    /**
+     * Briše termin (zajedno sa svim njegovim prijavama).
+     */
+    deleteSlot(activityId, slotId) {
+        const slot = this.findSlotById(slotId, activityId);
+        if (!slot) {
+            throw new Error('Termin nije pronađen.');
+        }
+
+        this.db.prepare('DELETE FROM time_slots WHERE id = ? AND activity_id = ?')
+            .run(slot.id, Number(activityId));
+        return { deleted: true, id: slot.id, removedRegistrations: slot.total_registrations_count };
     }
 }
 

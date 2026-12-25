@@ -1,0 +1,38 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= title %></h1>
+        <p class="welcome-text">Aktivnost: <strong><%= activity.title %></strong></p>
+    </div>
+    <a href="/admin/activities/<%= activity.id %>" class="btn-secondary">Nazad na aktivnost</a>
+</section>
+
+<section class="panel-card form-card">
+    <p style="margin-bottom: 16px;">
+        Termin: <strong><%= slot.start_time %> – <%= slot.end_time %></strong>
+        (kapacitet: <%= slot.capacity %>, aktivnih prijava: <%= slot.active_registrations_count %>)
+    </p>
+
+    <% if (slot.total_registrations_count > 0) { %>
+        <div class="danger-box" style="margin-bottom: 20px;">
+            Brisanjem ovog termina biće obrisane i sve prijave studenata vezane za njega:
+            <strong><%= slot.total_registrations_count %></strong>.
+        </div>
+    <% } else { %>
+        <div class="notice-box" style="margin-bottom: 20px;">
+            U ovom terminu nema prijava studenata i može bezbedno da se obriše.
+        </div>
+    <% } %>
+
+    <div class="form-actions">
+        <form method="POST" action="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/delete" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-danger">Da, obriši termin</button>
+        </form>
+        <a href="/admin/activities/<%= activity.id %>" class="btn-secondary">Otkaži</a>
+    </div>
+</section>
+
+<%- include('../../partials/footer') %>

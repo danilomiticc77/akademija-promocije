@@ -689,6 +689,155 @@ function createAdminRouter({ adminDashboardService, userService, locationService
         }
     });
 
+    // --- DETALJ AKTIVNOSTI, TERMINI I BROJ MESTA ---
+
+    router.get('/activities/:id', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const slots = activityService.listSlotsForActivity(activity.id);
+        return res.render('admin/activities/show', {
+            title: activity.title,
+            activePage: activity.status === 'completed' ? 'completed' : 'activities',
+            activity,
+            slots,
+            slotError: null,
+            slotForm: { startTime: '10:00', endTime: '12:00', capacity: '10' }
+        });
+    });
+
+    router.post('/activities/:id/slots', (req, res) => {
+        if (!isPositiveInt(req.params.id)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        if (!activity) {
+            return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
+        }
+
+        const slotForm = {
+            startTime: cleanText(req.body && req.body.startTime),
+            endTime: cleanText(req.body && req.body.endTime),
+            capacity: cleanText(req.body && req.body.capacity)
+        };
+
+        try {
+            activityService.createSlot(activity.id, slotForm);
+            req.setFlash('success', 'Novi termin je uspešno dodat.');
+            return res.redirect(`/admin/activities/${activity.id}`);
+        } catch (err) {
+            const slots = activityService.listSlotsForActivity(activity.id);
+            return res.status(400).render('admin/activities/show', {
+                title: activity.title,
+                activePage: 'activities',
+                activity,
+                slots,
+                slotError: err.message,
+                slotForm
+            });
+        }
+    });
+
+    router.get('/activities/:id/slots/:slotId/edit', (req, res) => {
+        if (!isPositiveInt(req.params.id) || !isPositiveInt(req.params.slotId)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        const slot = activity ? activityService.findSlotById(req.params.slotId, activity.id) : null;
+        if (!activity || !slot) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        return res.render('admin/activities/slot-edit', {
+            title: 'Izmena termina',
+            activePage: 'activities',
+            activity,
+            slot,
+            error: null,
+            formData: {
+                startTime: slot.start_time,
+                endTime: slot.end_time,
+                capacity: String(slot.capacity)
+            }
+        });
+    });
+
+    router.post('/activities/:id/slots/:slotId', (req, res) => {
+        if (!isPositiveInt(req.params.id) || !isPositiveInt(req.params.slotId)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        const slot = activity ? activityService.findSlotById(req.params.slotId, activity.id) : null;
+        if (!activity || !slot) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        const formData = {
+            startTime: cleanText(req.body && req.body.startTime),
+            endTime: cleanText(req.body && req.body.endTime),
+            capacity: cleanText(req.body && req.body.capacity)
+        };
+
+        try {
+            activityService.updateSlot(activity.id, slot.id, formData);
+            req.setFlash('success', 'Termin je uspešno izmenjen.');
+            return res.redirect(`/admin/activities/${activity.id}`);
+        } catch (err) {
+            return res.status(400).render('admin/activities/slot-edit', {
+                title: 'Izmena termina',
+                activePage: 'activities',
+                activity,
+                slot,
+                error: err.message,
+                formData
+            });
+        }
+    });
+
+    router.get('/activities/:id/slots/:slotId/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id) || !isPositiveInt(req.params.slotId)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        const slot = activity ? activityService.findSlotById(req.params.slotId, activity.id) : null;
+        if (!activity || !slot) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        return res.render('admin/activities/slot-delete', {
+            title: 'Potvrda brisanja termina',
+            activePage: 'activities',
+            activity,
+            slot
+        });
+    });
+
+    router.post('/activities/:id/slots/:slotId/delete', (req, res) => {
+        if (!isPositiveInt(req.params.id) || !isPositiveInt(req.params.slotId)) {
+            return res.status(404).render('errors/404', { title: '404 — Stranica nije pronađena' });
+        }
+
+        const activity = activityService.findById(req.params.id);
+        const slot = activity ? activityService.findSlotById(req.params.slotId, activity.id) : null;
+        if (!activity || !slot) {
+            return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
+        }
+
+        activityService.deleteSlot(activity.id, slot.id);
+        req.setFlash('success', 'Termin je uspešno obrisan.');
+        return res.redirect(`/admin/activities/${activity.id}`);
+    });
+
     return router;
 }
 

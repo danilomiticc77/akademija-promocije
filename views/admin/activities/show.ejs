@@ -1,0 +1,120 @@
+<%- include('../../partials/header') %>
+<%- include('../../partials/nav') %>
+
+<%
+    const statusLabels = { planned: 'Planirana', completed: 'Završena', cancelled: 'Otkazana' };
+%>
+
+<section class="page-header page-header-row">
+    <div>
+        <h1><%= activity.title %></h1>
+        <p class="welcome-text">
+            <%= activity.activity_date %> •
+            <span class="status-badge status-<%= activity.status === 'completed' ? 'active' : (activity.status === 'cancelled' ? 'blocked' : 'inactive') %>">
+                <%= statusLabels[activity.status] || activity.status %>
+            </span>
+        </p>
+    </div>
+    <div class="form-actions">
+        <a href="/admin/activities/<%= activity.id %>/edit" class="btn-primary btn-inline">Izmeni aktivnost</a>
+        <% if (activity.status === 'planned') { %>
+            <a href="/admin/activities/<%= activity.id %>/cancel" class="btn-secondary action-danger">Otkaži</a>
+        <% } %>
+        <a href="/admin/activities" class="btn-secondary">Nazad na listu</a>
+    </div>
+</section>
+
+<section class="panel-card" style="margin-bottom: 20px;">
+    <h2>Osnovni podaci o aktivnosti</h2>
+    <div class="profile-grid">
+        <div><strong>Datum:</strong> <%= activity.activity_date %></div>
+        <div><strong>Trajanje:</strong> <%= activity.duration_minutes %> min</div>
+        <div><strong>Lokacija:</strong> <%= activity.location_name ? `${activity.location_name} (${activity.location_city})` : 'Nije dodeljena' %></div>
+        <div><strong>Odgovorni profesor:</strong> <%= activity.professor_name || 'Nije dodeljen' %></div>
+        <div><strong>Predviđeni trošak:</strong> <%= Number(activity.planned_cost).toLocaleString('sr-RS') %> RSD</div>
+    </div>
+    <% if (activity.description) { %>
+        <p style="margin-top: 12px;"><%= activity.description %></p>
+    <% } %>
+</section>
+
+<section class="panel-card table-card" style="margin-bottom: 20px;">
+    <div class="card-section-header">
+        <h2>Termini i broj mesta (<%= slots.length %>)</h2>
+    </div>
+    <% if (slots.length === 0) { %>
+        <p style="padding: 20px 24px;">Ova aktivnost još nema definisane termine.</p>
+    <% } else { %>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Početak</th>
+                        <th>Kraj</th>
+                        <th>Kapacitet</th>
+                        <th>Prijavljeno</th>
+                        <th>Slobodna mesta</th>
+                        <th>Akcije</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const slot of slots) { %>
+                        <tr>
+                            <td><strong><%= slot.start_time %></strong></td>
+                            <td><%= slot.end_time %></td>
+                            <td><%= slot.capacity %></td>
+                            <td><%= slot.active_registrations_count %></td>
+                            <td>
+                                <span class="status-badge status-<%= slot.available_spots > 0 ? 'active' : 'blocked' %>">
+                                    <%= slot.available_spots %>
+                                </span>
+                            </td>
+                            <td class="actions-cell">
+                                <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/edit" class="action-link">Izmeni</a>
+                                <a href="/admin/activities/<%= activity.id %>/slots/<%= slot.id %>/delete" class="action-link action-danger">Obriši</a>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<% if (activity.status !== 'completed') { %>
+    <section class="panel-card form-card">
+        <h2>Dodaj novi termin</h2>
+        <p class="section-hint">Vreme početka mora biti pre kraja, a kapacitet ceo broj veći od 0.</p>
+
+        <% if (slotError) { %>
+            <div class="alert-error" role="alert"><%= slotError %></div>
+        <% } %>
+
+        <form method="POST" action="/admin/activities/<%= activity.id %>/slots" class="structured-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="startTime">Početak *</label>
+                    <input type="time" id="startTime" name="startTime" value="<%= slotForm.startTime %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="endTime">Kraj *</label>
+                    <input type="time" id="endTime" name="endTime" value="<%= slotForm.endTime %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="capacity">Kapacitet (broj mesta) *</label>
+                    <input type="number" id="capacity" name="capacity" min="1" step="1" value="<%= slotForm.capacity %>" required>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary btn-inline">Dodaj termin</button>
+            </div>
+        </form>
+    </section>
+<% } %>
+
+<%- include('../../partials/footer') %>
