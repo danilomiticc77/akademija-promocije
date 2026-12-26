@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const helmet = require('helmet');
 const session = require('express-session');
 const Database = require('better-sqlite3');
 const SqliteStore = require('better-sqlite3-session-store')(session);
@@ -51,6 +52,21 @@ function createApp(options = {}) {
     if (isProduction && !process.env.SESSION_SECRET) {
         throw new Error('SESSION_SECRET mora biti podešen u produkciji.');
     }
+
+    // Sigurnosna HTTP zaglavlja (prilagođeno za lokalne stilove, skripte i Chart.js bez CDN-a)
+    app.use(helmet({
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'"],
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                imgSrc: ["'self'", 'data:'],
+                connectSrc: ["'self'"],
+                objectSrc: ["'none'"],
+                frameAncestors: ["'none'"]
+            }
+        }
+    }));
 
     if (isProduction) {
         app.set('trust proxy', 1);
@@ -126,17 +142,29 @@ function createApp(options = {}) {
     app.use('/messages', createMessagesRouter({ messageService }));
     app.use('/', createPanelsRouter({ registrationService, notificationService }));
 
+    // Pomoćna provera da li klijent očekuje JSON odgovor umesto HTML stranice
+    function expectsJson(req) {
+        return req.path === '/admin/statistics/data'
+            || (req.headers.accept && req.headers.accept.includes('application/json') && !req.headers.accept.includes('text/html'));
+    }
+
     // Stranica za nepostojeće rute (404)
     app.use((req, res) => {
-        res.status(404).render('errors/404', {
+        if (expectsJson(req)) {
+            return res.status(404).json({ ok: false, message: 'Traženi resurs nije pronađen.' });
+        }
+        return res.status(404).render('errors/404', {
             title: '404 — Stranica nije pronađena'
         });
     });
 
-    // Globalni handler za serverske greške (500) — bez prikazivanja internih detalja
+    // Globalni handler za serverske greške (500) — bez prikazivanja internih detalja ni SQL teksta
     app.use((err, req, res, next) => {
         console.error(err);
-        res.status(500).render('errors/500', {
+        if (expectsJson(req)) {
+            return res.status(500).json({ ok: false, message: 'Došlo je do greške na serveru.' });
+        }
+        return res.status(500).render('errors/500', {
             title: '500 — Greška na serveru'
         });
     });
