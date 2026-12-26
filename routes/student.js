@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Ruter za studentski panel (/student/*).
  * Sve rute su zaštićene sa noCache, requireLogin i requireRole('student').
  */
-function createStudentRouter({ registrationService, feedbackService, userService }) {
+function createStudentRouter({ registrationFacade, feedbackService, userService }) {
     const router = express.Router();
 
     router.use(noCache, requireLogin, requireRole('student'));
@@ -17,7 +17,7 @@ function createStudentRouter({ registrationService, feedbackService, userService
             search: cleanText(req.query.search),
             onlyAvailable: req.query.available === '1'
         };
-        const activities = registrationService.listPlannedActivitiesForStudent(req.currentUser.id, filters);
+        const activities = registrationFacade.listPlannedActivitiesForStudent(req.currentUser.id, filters);
 
         return res.render('student/activities/index', {
             title: 'Promotivne aktivnosti',
@@ -33,7 +33,7 @@ function createStudentRouter({ registrationService, feedbackService, userService
             return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
         }
 
-        const activity = registrationService.getActivityDetailForStudent(req.params.id, req.currentUser.id);
+        const activity = registrationFacade.getActivityDetailForStudent(req.params.id, req.currentUser.id);
         if (!activity) {
             return res.status(404).render('errors/404', { title: '404 — Aktivnost nije pronađena' });
         }
@@ -51,11 +51,15 @@ function createStudentRouter({ registrationService, feedbackService, userService
             return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
         }
 
-        try {
-            registrationService.register(req.currentUser.id, req.params.slotId, req.currentUser.id);
+        const outcome = registrationFacade.registerStudent(
+            req.currentUser.id,
+            req.params.slotId,
+            req.currentUser
+        );
+        if (outcome.ok) {
             req.setFlash('success', 'Uspešno ste se prijavili na termin.');
-        } catch (err) {
-            req.setFlash('error', err.message);
+        } else {
+            req.setFlash('error', outcome.message);
         }
 
         const backTo = req.body && isPositiveInt(req.body.activityId)
@@ -66,7 +70,7 @@ function createStudentRouter({ registrationService, feedbackService, userService
 
     // Lista mojih prijava (aktivne, otkazane i završene/prošle)
     router.get('/registrations', (req, res) => {
-        const registrations = registrationService.listStudentRegistrations(req.currentUser.id);
+        const registrations = registrationFacade.listStudentRegistrations(req.currentUser.id);
         return res.render('student/registrations', {
             title: 'Moje prijave',
             activePage: 'registrations',
@@ -81,20 +85,19 @@ function createStudentRouter({ registrationService, feedbackService, userService
         }
 
         const reason = cleanText(req.body && req.body.reason);
-        try {
-            registrationService.cancel(req.params.id, req.currentUser.id, reason);
+        const outcome = registrationFacade.cancelRegistration(req.params.id, req.currentUser, reason);
+        if (outcome.ok) {
             req.setFlash('success', 'Prijava je uspešno otkazana.');
             return res.redirect('/student/registrations');
-        } catch (err) {
-            if (err.statusCode === 403) {
-                return res.status(403).render('errors/403', {
-                    title: '403 — Nemate pristup',
-                    message: err.message
-                });
-            }
-            req.setFlash('error', err.message);
-            return res.redirect('/student/registrations');
         }
+        if (outcome.statusCode === 403) {
+            return res.status(403).render('errors/403', {
+                title: '403 — Nemate pristup',
+                message: outcome.message
+            });
+        }
+        req.setFlash('error', outcome.message);
+        return res.redirect('/student/registrations');
     });
 
     // Unos ili izmena povratne informacije i potvrde učešća za završenu aktivnost

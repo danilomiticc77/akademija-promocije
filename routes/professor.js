@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Ruter za profesorski panel (/professor/*).
  * Svaka operacija nad aktivnošću obavezno proverava da je profesor vlasnik (professor_id).
  */
-function createProfessorRouter({ activityService, registrationService, feedbackService, userService }) {
+function createProfessorRouter({ activityService, registrationFacade, feedbackService, userService }) {
     const router = express.Router();
 
     router.use(noCache, requireLogin, requireRole('professor'));
@@ -164,7 +164,7 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
         return res.redirect(`/professor/my-activities/${activity.id}`);
     });
 
-    // Prijavljivanje studenta na svoju aktivnost (koristi zajednički RegistrationService)
+    // Prijavljivanje studenta na svoju aktivnost (koristi RegistrationFacade)
     router.post('/slots/:slotId/register', (req, res) => {
         if (!isPositiveInt(req.params.slotId)) {
             return res.status(404).render('errors/404', { title: '404 — Termin nije pronađen' });
@@ -181,11 +181,11 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
             return;
         }
 
-        try {
-            registrationService.register(studentId, slot.id, req.currentUser.id);
+        const outcome = registrationFacade.registerStudent(studentId, slot.id, req.currentUser);
+        if (outcome.ok) {
             req.setFlash('success', 'Student je uspešno prijavljen na termin.');
-        } catch (err) {
-            req.setFlash('error', err.message);
+        } else {
+            req.setFlash('error', outcome.message);
         }
 
         return res.redirect(`/professor/my-activities/${activity.id}`);
@@ -202,20 +202,19 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
             ? `/professor/my-activities/${Number(req.body.activityId)}`
             : '/professor/my-activities';
 
-        try {
-            registrationService.remove(req.params.id, req.currentUser.id, reason);
+        const outcome = registrationFacade.removeStudent(req.params.id, req.currentUser, reason);
+        if (outcome.ok) {
             req.setFlash('success', 'Student je uklonjen sa termina i obavešten.');
             return res.redirect(backTo);
-        } catch (err) {
-            if (err.statusCode === 403) {
-                return res.status(403).render('errors/403', {
-                    title: '403 — Nemate pristup',
-                    message: err.message
-                });
-            }
-            req.setFlash('error', err.message);
-            return res.redirect(backTo);
         }
+        if (outcome.statusCode === 403) {
+            return res.status(403).render('errors/403', {
+                title: '403 — Nemate pristup',
+                message: outcome.message
+            });
+        }
+        req.setFlash('error', outcome.message);
+        return res.redirect(backTo);
     });
 
     // Provera učešća studenta na sopstvenoj završenoj aktivnosti

@@ -11,6 +11,7 @@ const LocationService = require('./services/locationService');
 const ActivityService = require('./services/activityService');
 const AdminDashboardService = require('./services/adminDashboardService');
 const RegistrationService = require('./services/registrationService');
+const RegistrationFacade = require('./patterns/facade/RegistrationFacade');
 const NotificationService = require('./services/notificationService');
 const MessageService = require('./services/messageService');
 const FeedbackService = require('./services/feedbackService');
@@ -105,6 +106,7 @@ function createApp(options = {}) {
     const activityService = new ActivityService(db, eventBus);
     const adminDashboardService = new AdminDashboardService(db);
     const registrationService = new RegistrationService(db, eventBus);
+    const registrationFacade = new RegistrationFacade(registrationService);
     const notificationService = new NotificationService(db);
     const messageService = new MessageService(db);
     const feedbackService = new FeedbackService(db);
@@ -117,8 +119,8 @@ function createApp(options = {}) {
 
     app.use('/', createAuthRouter(authService, options));
     app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService }));
-    app.use('/student', createStudentRouter({ registrationService, feedbackService, userService }));
-    app.use('/professor', createProfessorRouter({ activityService, registrationService, feedbackService, userService }));
+    app.use('/student', createStudentRouter({ registrationFacade, feedbackService, userService }));
+    app.use('/professor', createProfessorRouter({ activityService, registrationFacade, feedbackService, userService }));
     app.use('/messages', createMessagesRouter({ messageService }));
     app.use('/', createPanelsRouter({ registrationService, notificationService }));
 
