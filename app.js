@@ -14,6 +14,8 @@ const RegistrationService = require('./services/registrationService');
 const NotificationService = require('./services/notificationService');
 const MessageService = require('./services/messageService');
 const FeedbackService = require('./services/feedbackService');
+const { AppEventBus } = require('./patterns/observer/eventBus');
+const registerObservers = require('./patterns/observer/registerObservers');
 const { createLoadUser } = require('./middleware/auth');
 const { csrfProtection } = require('./middleware/csrf');
 const { flashMessages } = require('./middleware/flash');
@@ -95,16 +97,22 @@ function createApp(options = {}) {
     app.use(flashMessages);
     app.use(csrfProtection);
 
-    // Servisi, provera korisnika iz baze i rute
+    // Servisi, događaji (Observer), provera korisnika iz baze i rute
+    const eventBus = options.eventBus || new AppEventBus();
     const authService = new AuthService(db);
     const userService = new UserService(db);
     const locationService = new LocationService(db);
-    const activityService = new ActivityService(db);
+    const activityService = new ActivityService(db, eventBus);
     const adminDashboardService = new AdminDashboardService(db);
-    const registrationService = new RegistrationService(db);
+    const registrationService = new RegistrationService(db, eventBus);
     const notificationService = new NotificationService(db);
     const messageService = new MessageService(db);
     const feedbackService = new FeedbackService(db);
+
+    // Registracija posmatrača na jednom mestu (u testovima se može proslediti eventLogPath: null)
+    const eventLogPath = options.eventLogPath !== undefined ? options.eventLogPath : undefined;
+    registerObservers(eventBus, { notificationService, logPath: eventLogPath });
+
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));

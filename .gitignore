@@ -9,4 +9,5 @@ node_modules/
 
 # Okruženje i logovi
 .env
+logs/
 npm-debug.log*

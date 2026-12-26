@@ -624,7 +624,7 @@ function createAdminRouter({ adminDashboardService, userService, locationService
 
         const reason = cleanText(req.body && req.body.reason);
         try {
-            const result = activityService.cancelActivity(activity.id, reason);
+            const result = activityService.cancelActivity(activity.id, reason, req.currentUser.id);
             req.setFlash(
                 'success',
                 `Aktivnost "${result.activity.title}" je otkazana (poslato obaveštenja: ${result.notifiedCount}).`

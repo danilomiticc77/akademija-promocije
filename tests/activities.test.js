@@ -145,7 +145,8 @@ describe('Admin upravljanje aktivnostima, terminima i lokacijama (Faza 3)', () =
         assert.equal(activityService.findById(act.id).status, 'cancelled');
 
         const notifications = db.prepare('SELECT user_id, message FROM notifications').all();
-        assert.equal(notifications.length, 2);
+        // U Fazi 5 obaveštenje dobijaju oba prijavljena studenta I odgovorni profesor (ukupno 3)
+        assert.equal(notifications.length, 3);
         assert.ok(notifications.every((n) => n.message.includes('Otkazano zbog renoviranja')));
     });
 

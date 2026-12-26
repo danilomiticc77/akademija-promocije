@@ -8,6 +8,7 @@ const UserService = require('../services/userService');
 const ActivityService = require('../services/activityService');
 const RegistrationService = require('../services/registrationService');
 const NotificationService = require('../services/notificationService');
+const { AppEventBus } = require('../patterns/observer/eventBus');
 const { createApp } = require('../app');
 
 function extractCsrfToken(html) {
@@ -23,6 +24,7 @@ async function loginAs(agent, identifier, password) {
 
 describe('Jezgro prijavljivanja i obaveštenja (Korak 4.1)', () => {
     let db;
+    let bus;
     let userService;
     let activityService;
     let registrationService;
@@ -38,9 +40,10 @@ describe('Jezgro prijavljivanja i obaveštenja (Korak 4.1)', () => {
 
     beforeEach(() => {
         db = createDatabase(':memory:');
+        bus = new AppEventBus();
         userService = new UserService(db);
-        activityService = new ActivityService(db);
-        registrationService = new RegistrationService(db);
+        activityService = new ActivityService(db, bus);
+        registrationService = new RegistrationService(db, bus);
         notificationService = new NotificationService(db);
 
         prof = userService.createUser({
@@ -76,7 +79,7 @@ describe('Jezgro prijavljivanja i obaveštenja (Korak 4.1)', () => {
         });
         slot = activityService.createSlot(plannedAct.id, { startTime: '10:00', endTime: '12:00', capacity: 2 });
 
-        app = createApp({ db, sessionStore: new session.MemoryStore() });
+        app = createApp({ db, sessionStore: new session.MemoryStore(), eventBus: bus, eventLogPath: null });
     });
 
     afterEach(() => {

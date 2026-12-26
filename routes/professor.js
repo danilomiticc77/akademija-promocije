@@ -124,7 +124,8 @@ function createProfessorRouter({ activityService, registrationService, feedbackS
             activityService.updateSlot(activity.id, slot.id, {
                 startTime: req.body && req.body.startTime ? cleanText(req.body.startTime) : slot.start_time,
                 endTime: req.body && req.body.endTime ? cleanText(req.body.endTime) : slot.end_time,
-                capacity: req.body && req.body.capacity
+                capacity: req.body && req.body.capacity,
+                actorId: req.currentUser.id
             });
             req.setFlash('success', 'Termin je uspešno ažuriran.');
         } catch (err) {

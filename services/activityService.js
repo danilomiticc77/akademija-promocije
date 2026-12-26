@@ -1,4 +1,6 @@
 const { getDatabase } = require('../db/database');
+const { eventBus: defaultEventBus } = require('../patterns/observer/eventBus');
+const EVENTS = require('../patterns/observer/events');
 const {
     cleanText,
     isPositiveInt,
@@ -16,8 +18,21 @@ const ALLOWED_STATUSES = ['planned', 'completed', 'cancelled'];
  * Svi SQL upiti su statični i parametrizovani (bez spajanja SQL teksta).
  */
 class ActivityService {
-    constructor(db = getDatabase()) {
+    constructor(db = getDatabase(), eventBus = defaultEventBus) {
         this.db = db;
+        this.eventBus = eventBus;
+    }
+
+    /**
+     * Vraća jedinstvene ID-jeve studenata koji imaju aktivnu prijavu na aktivnosti.
+     */
+    _getRegisteredStudentIdsForActivity(activityId) {
+        return this.db.prepare(`
+            SELECT DISTINCT r.student_id
+            FROM registrations r
+            JOIN time_slots ts ON ts.id = r.slot_id
+            WHERE ts.activity_id = ? AND r.status = 'registered'
+        `).all(Number(activityId)).map((row) => row.student_id);
     }
 
     /**
@@ -241,6 +256,8 @@ class ActivityService {
 
         const clean = this._validateActivityData(data, { requireFutureDate: false });
 
+        const dateChanged = existing.activity_date !== clean.activityDate;
+
         this.db.prepare(`
             UPDATE activities
             SET title = ?, description = ?, activity_date = ?, duration_minutes = ?,
@@ -257,13 +274,29 @@ class ActivityService {
             existing.id
         );
 
-        return this.findById(existing.id);
+        const updated = this.findById(existing.id);
+
+        // Događaj se objavljuje samo ako je datum zaista promenjen
+        if (dateChanged && this.eventBus) {
+            const studentIds = this._getRegisteredStudentIdsForActivity(existing.id);
+            this.eventBus.emit(EVENTS.ACTIVITY_RESCHEDULED, {
+                activityId: updated.id,
+                activityTitle: updated.title,
+                oldSchedule: existing.activity_date,
+                newSchedule: updated.activity_date,
+                studentIds,
+                professorId: updated.professor_id,
+                actorId: data.actorId ? Number(data.actorId) : null
+            });
+        }
+
+        return updated;
     }
 
     /**
-     * Otkazuje aktivnost uz obavezan razlog i šalje obaveštenje svim prijavljenim studentima.
+     * Otkazuje aktivnost uz obavezan razlog i objavljuje događaj nakon commit-a.
      */
-    cancelActivity(id, reason) {
+    cancelActivity(id, reason, actorId = null) {
         const existing = this.findById(id);
         if (!existing) {
             throw new Error('Aktivnost nije pronađena.');
@@ -280,39 +313,32 @@ class ActivityService {
             throw new Error('Razlog otkazivanja je obavezan.');
         }
 
-        let notifiedCount = 0;
+        let studentIds = [];
 
         const runCancel = this.db.transaction(() => {
             this.db.prepare("UPDATE activities SET status = 'cancelled' WHERE id = ?")
                 .run(existing.id);
 
-            // Prikupljamo jedinstvene studente koji imaju aktivnu prijavu na bilo kom terminu ove aktivnosti
-            const students = this.db.prepare(`
-                SELECT DISTINCT r.student_id
-                FROM registrations r
-                JOIN time_slots ts ON ts.id = r.slot_id
-                WHERE ts.activity_id = ? AND r.status = 'registered'
-            `).all(existing.id);
-
-            // TODO (Faza 5): Ovde ćemo direktan upis zameniti obrascima Factory Method (obaveštenja)
-            // i Observer (automatska reakcija na događaj otkazivanja aktivnosti).
-            const insertNotification = this.db.prepare(`
-                INSERT INTO notifications (user_id, type, message, is_read)
-                VALUES (?, 'activity_cancelled', ?, 0)
-            `);
-            const message = `Aktivnost "${existing.title}" je otkazana. Razlog: ${cleanReason}`;
-
-            for (const row of students) {
-                insertNotification.run(row.student_id, message);
-                notifiedCount++;
-            }
+            // Prikupljamo jedinstvene studente sa aktivnom prijavom pre objave događaja
+            studentIds = this._getRegisteredStudentIdsForActivity(existing.id);
         });
 
         runCancel();
 
+        if (this.eventBus) {
+            this.eventBus.emit(EVENTS.ACTIVITY_CANCELLED, {
+                activityId: existing.id,
+                activityTitle: existing.title,
+                reason: cleanReason,
+                studentIds,
+                professorId: existing.professor_id,
+                actorId: actorId !== null ? Number(actorId) : null
+            });
+        }
+
         return {
             activity: this.findById(existing.id),
-            notifiedCount
+            notifiedCount: studentIds.length
         };
     }
 
@@ -443,13 +469,38 @@ class ActivityService {
             );
         }
 
+        const timeChanged = slot.start_time !== clean.startTime || slot.end_time !== clean.endTime;
+
         this.db.prepare(`
             UPDATE time_slots
             SET start_time = ?, end_time = ?, capacity = ?
             WHERE id = ? AND activity_id = ?
         `).run(clean.startTime, clean.endTime, clean.capacity, slot.id, Number(activityId));
 
-        return this.findSlotById(slot.id, activityId);
+        const updatedSlot = this.findSlotById(slot.id, activityId);
+
+        if (timeChanged && this.eventBus) {
+            const activity = this.findById(activityId);
+            const studentIds = this.db.prepare(`
+                SELECT DISTINCT student_id
+                FROM registrations
+                WHERE slot_id = ? AND status = 'registered'
+            `).all(slot.id).map((row) => row.student_id);
+
+            if (activity) {
+                this.eventBus.emit(EVENTS.ACTIVITY_RESCHEDULED, {
+                    activityId: activity.id,
+                    activityTitle: activity.title,
+                    oldSchedule: `${activity.activity_date}, ${slot.start_time}–${slot.end_time}`,
+                    newSchedule: `${activity.activity_date}, ${updatedSlot.start_time}–${updatedSlot.end_time}`,
+                    studentIds,
+                    professorId: activity.professor_id,
+                    actorId: data.actorId ? Number(data.actorId) : null
+                });
+            }
+        }
+
+        return updatedSlot;
     }
 
     /**

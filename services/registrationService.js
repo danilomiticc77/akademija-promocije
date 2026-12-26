@@ -1,5 +1,7 @@
 const { getDatabase } = require('../db/database');
 const { cleanText, getTodayDateString } = require('../utils/validation');
+const { eventBus: defaultEventBus } = require('../patterns/observer/eventBus');
+const EVENTS = require('../patterns/observer/events');
 
 /**
  * Kreira grešku sa opcionim HTTP status kodom (npr. 403 za IDOR ili 404).
@@ -15,8 +17,9 @@ function createServiceError(message, statusCode = 400) {
  * Koriste ga i student i profesor (sva pravila su ovde, ne u rutama).
  */
 class RegistrationService {
-    constructor(db = getDatabase()) {
+    constructor(db = getDatabase(), eventBus = defaultEventBus) {
         this.db = db;
+        this.eventBus = eventBus;
     }
 
     /**
@@ -61,7 +64,7 @@ class RegistrationService {
     }
 
     /**
-     * Pronalazi prijavu zajedno sa podacima o terminu i aktivnosti.
+     * Pronalazi prijavu zajedno sa podacima o studentu, terminu i aktivnosti.
      */
     _getRegistrationWithContext(registrationId) {
         return this.db.prepare(`
@@ -71,6 +74,7 @@ class RegistrationService {
                 r.slot_id,
                 r.status,
                 r.reason,
+                u.first_name || ' ' || u.last_name AS student_name,
                 ts.activity_id,
                 ts.start_time,
                 ts.end_time,
@@ -79,6 +83,7 @@ class RegistrationService {
                 a.status AS activity_status,
                 a.professor_id
             FROM registrations r
+            JOIN users u ON u.id = r.student_id
             JOIN time_slots ts ON ts.id = r.slot_id
             JOIN activities a ON a.id = ts.activity_id
             WHERE r.id = ?
@@ -88,9 +93,9 @@ class RegistrationService {
     /**
      * Prijavljuje studenta na termin unutar jedne SQLite transakcije.
      * Sprečava duplu prijavu, prekoračenje kapaciteta i ponovo aktivira ranije otkazan red.
+     * Događaj se objavljuje tek NAKON uspešnog završetka transakcije.
      */
     register(studentId, slotId, byUserId) {
-        // FAZA5: Ova metoda će biti deo Facade obrasca za prijavu na aktivnost.
         const runRegister = this.db.transaction(() => {
             const student = this.db
                 .prepare('SELECT id, first_name, last_name, role, status FROM users WHERE id = ?')
@@ -109,10 +114,14 @@ class RegistrationService {
             }
 
             // Ako prijavu radi drugi korisnik (profesor), proveravamo vlasništvo nad aktivnošću
+            let byProfessor = false;
             if (byUserId !== undefined && Number(byUserId) !== Number(student.id)) {
                 const actor = this.db.prepare('SELECT id, role FROM users WHERE id = ?').get(Number(byUserId));
-                if (actor && actor.role === 'professor' && Number(slot.professor_id) !== Number(actor.id)) {
-                    throw createServiceError('Možete prijavljivati studente samo na svoje aktivnosti.', 403);
+                if (actor && actor.role === 'professor') {
+                    if (Number(slot.professor_id) !== Number(actor.id)) {
+                        throw createServiceError('Možete prijavljivati studente samo na svoje aktivnosti.', 403);
+                    }
+                    byProfessor = true;
                 }
             }
 
@@ -153,27 +162,39 @@ class RegistrationService {
                 registrationId = res.lastInsertRowid;
             }
 
-            // FAZA5: Direktan upis obaveštenja biće zamenjen Factory Method i Observer obrascima.
-            const actorIsOther = byUserId !== undefined && Number(byUserId) !== Number(student.id);
-            const msg = actorIsOther
-                ? `Prijavljeni ste na aktivnost "${slot.activity_title}" (${slot.activity_date}, ${slot.start_time}–${slot.end_time}).`
-                : `Uspešno ste se prijavili na aktivnost "${slot.activity_title}" (${slot.activity_date}, ${slot.start_time}–${slot.end_time}).`;
-
-            this.db.prepare(`
-                INSERT INTO notifications (user_id, type, message, is_read)
-                VALUES (?, 'registration', ?, 0)
-            `).run(student.id, msg);
-
             return {
-                id: registrationId,
-                studentId: student.id,
-                slotId: slot.slot_id,
-                status: 'registered',
-                freeSlotsAfter: freeSlots - 1
+                result: {
+                    id: registrationId,
+                    studentId: student.id,
+                    slotId: slot.slot_id,
+                    status: 'registered',
+                    freeSlotsAfter: freeSlots - 1
+                },
+                eventPayload: {
+                    registrationId,
+                    studentId: student.id,
+                    studentName: `${student.first_name} ${student.last_name}`,
+                    slotId: slot.slot_id,
+                    activityId: slot.activity_id,
+                    activityTitle: slot.activity_title,
+                    activityDate: slot.activity_date,
+                    startTime: slot.start_time,
+                    endTime: slot.end_time,
+                    professorId: slot.professor_id,
+                    actorId: byUserId !== undefined ? Number(byUserId) : student.id,
+                    byProfessor
+                }
             };
         });
 
-        return runRegister();
+        const { result, eventPayload } = runRegister();
+
+        // Objava događaja TEK POSLE uspešnog završetka transakcije (commit)
+        if (this.eventBus) {
+            this.eventBus.emit(EVENTS.REGISTRATION_CREATED, eventPayload);
+        }
+
+        return result;
     }
 
     /**
@@ -208,24 +229,36 @@ class RegistrationService {
                 WHERE id = ?
             `).run(cleanReason, reg.id);
 
-            // FAZA5: Direktan upis obaveštenja biće zamenjen Factory Method i Observer obrascima.
-            const msg = cleanReason
-                ? `Otkazali ste prijavu na "${reg.activity_title}" (${reg.start_time}–${reg.end_time}). Razlog: ${cleanReason}`
-                : `Otkazali ste prijavu na "${reg.activity_title}" (${reg.start_time}–${reg.end_time}).`;
-
-            this.db.prepare(`
-                INSERT INTO notifications (user_id, type, message, is_read)
-                VALUES (?, 'cancellation', ?, 0)
-            `).run(reg.student_id, msg);
-
             return {
-                id: reg.id,
-                status: 'cancelled',
-                freeSlotsAfter: this.getFreeSlots(reg.slot_id)
+                result: {
+                    id: reg.id,
+                    status: 'cancelled',
+                    freeSlotsAfter: this.getFreeSlots(reg.slot_id)
+                },
+                eventPayload: {
+                    registrationId: reg.id,
+                    studentId: reg.student_id,
+                    studentName: reg.student_name,
+                    slotId: reg.slot_id,
+                    activityId: reg.activity_id,
+                    activityTitle: reg.activity_title,
+                    activityDate: reg.activity_date,
+                    startTime: reg.start_time,
+                    endTime: reg.end_time,
+                    professorId: reg.professor_id,
+                    actorId: Number(byUserId),
+                    reason: cleanReason || ''
+                }
             };
         });
 
-        return runCancel();
+        const { result, eventPayload } = runCancel();
+
+        if (this.eventBus) {
+            this.eventBus.emit(EVENTS.REGISTRATION_CANCELLED, eventPayload);
+        }
+
+        return result;
     }
 
     /**
@@ -258,23 +291,36 @@ class RegistrationService {
                 WHERE id = ?
             `).run(cleanReason, reg.id);
 
-            // FAZA5: Direktan upis obaveštenja biće zamenjen Factory Method i Observer obrascima.
-            this.db.prepare(`
-                INSERT INTO notifications (user_id, type, message, is_read)
-                VALUES (?, 'removed', ?, 0)
-            `).run(
-                reg.student_id,
-                `Uklonjeni ste sa aktivnosti "${reg.activity_title}" (${reg.start_time}–${reg.end_time}). Razlog: ${cleanReason}`
-            );
-
             return {
-                id: reg.id,
-                status: 'removed',
-                freeSlotsAfter: this.getFreeSlots(reg.slot_id)
+                result: {
+                    id: reg.id,
+                    status: 'removed',
+                    freeSlotsAfter: this.getFreeSlots(reg.slot_id)
+                },
+                eventPayload: {
+                    registrationId: reg.id,
+                    studentId: reg.student_id,
+                    studentName: reg.student_name,
+                    slotId: reg.slot_id,
+                    activityId: reg.activity_id,
+                    activityTitle: reg.activity_title,
+                    activityDate: reg.activity_date,
+                    startTime: reg.start_time,
+                    endTime: reg.end_time,
+                    professorId: reg.professor_id,
+                    actorId: Number(byUserId),
+                    reason: cleanReason
+                }
             };
         });
 
-        return runRemove();
+        const { result, eventPayload } = runRemove();
+
+        if (this.eventBus) {
+            this.eventBus.emit(EVENTS.REGISTRATION_REMOVED, eventPayload);
+        }
+
+        return result;
     }
 
     /**
