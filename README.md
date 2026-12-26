@@ -19,11 +19,12 @@ akademija-promocije/
 ├── app.js                  # Konfiguracija Express aplikacije, middleware i ruta
 ├── server.js               # Pokretanje HTTP servera
 ├── db/
-│   ├── schema.sql          # Šema SQLite baze (9+1 tabela, strani ključevi)
+│   ├── schema.sql          # Šema SQLite baze (10 tabela, strani ključevi)
 │   ├── database.js         # Konekcija i migracije
 │   ├── setup.js            # Idempotentna inicijalizacija baze (npm run setup)
 │   ├── seed.js             # Testni podaci (npm run seed)
 │   ├── dump.js             # Izvoz baze u db/dump.sql (npm run dump)
+│   ├── dump.sql            # Rezervna kopija šeme i testnih podataka
 │   └── inspect.sql         # Primeri upita za pregled u DB Browser for SQLite
 ├── middleware/             # auth.js, csrf.js, flash.js
 ├── patterns/
@@ -33,12 +34,14 @@ akademija-promocije/
 ├── services/               # Poslovna logika i parametrizovani SQL upiti
 ├── routes/                 # Express ruteri (auth, panels, admin, professor, student, messages)
 ├── views/                  # EJS šabloni i zajednički partials/
-├── public/                 # css/, js/, vendor/ (lokalni Chart.js)
+├── public/                 # css/, js/ (app-actions, nav, statistics, user-form), vendor/ (lokalni Chart.js)
 ├── tests/                  # 14 paketa automatskih testova (118 testova)
-└── docs/                   # Materijal za izveštaj, kontrolni SQL, PDF-ovi, pitanja za odbranu
+└── docs/                   # Materijal za izveštaj, PDF vodiči, kontrolni SQL i rezultati testiranja
 ```
 
 ## Instalacija i pokretanje korak po korak
+
+> Za detaljno uputstvo za pokretanje na novom Windows računaru (sa fleš diska ili iz ZIP fajla), pogledajte **[docs/pokretanje-na-novom-racunaru.pdf](docs/pokretanje-na-novom-racunaru.pdf)**.
 
 1. **Preuzimanje repozitorijuma:**
    ```bash
@@ -97,7 +100,18 @@ akademija-promocije/
 
 ## Arhitektura i obrasci projektovanja
 
-Aplikacija koristi slojevitu OOP arhitekturu (`routes` → `patterns` → `services` → `SQLite`), uz tri primenjena obrasca projektovanja (detalji i dijagrami u `docs/obrasci-material.pdf`):
+Aplikacija koristi slojevitu OOP arhitekturu (`routes` → `patterns` → `services` → `SQLite`), uz tri primenjena obrasca projektovanja (detalji i dijagrami u [`docs/obrasci-material.pdf`](docs/obrasci-material.pdf)):
 - **Factory Method** (`patterns/factory/`): kreiranje 7 tipova obaveštenja sa različitim tekstom po primaocu.
 - **Observer** (`patterns/observer/`): `AppEventBus` objavljuje 5 događaja tek posle uspešne transakcije (`commit`), a reaguju `NotificationObserver` i `EventLogObserver`.
 - **Facade** (`patterns/facade/`): `RegistrationFacade` pruža jedinstven ulaz za prijavu, otkazivanje i uklanjanje studenata.
+
+## Dokumentacija (`docs/`)
+
+- [`docs/obrasci-material.pdf`](docs/obrasci-material.pdf) / `.md` — Obrasci projektovanja sa UML i dijagramima toka (Poglavlje 6)
+- [`docs/odstupanja-od-prototipa.md`](docs/odstupanja-od-prototipa.md) — Odstupanja od Figma prototipa (Poglavlje 7.2)
+- [`docs/kontrolni-upiti.sql`](docs/kontrolni-upiti.sql) — Nezavisni SQL upiti za proveru tačnosti statistike (Poglavlje 7.5)
+- [`docs/test-slucajevi.md`](docs/test-slucajevi.md) — Rezultati 118 automatskih testova i matrica pokrivenosti (Poglavlje 8.1)
+- [`docs/korisnicko-testiranje.md`](docs/korisnicko-testiranje.md) — Rezultati testiranja sa 3 korisnika (Poglavlje 8.2)
+- [`docs/ai-testiranje.md`](docs/ai-testiranje.md) — Rezultati AI scenarija i QA provere (Poglavlje 8.3)
+- [`docs/bezbednost-material.pdf`](docs/bezbednost-material.pdf) / `.md` — Pregled bezbednosnih mera i predloga (Poglavlje 9)
+- [`docs/pokretanje-na-novom-racunaru.pdf`](docs/pokretanje-na-novom-racunaru.pdf) — Vodič za pokretanje sa fleša ili iz ZIP fajla
