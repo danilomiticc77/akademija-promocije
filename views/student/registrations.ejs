@@ -56,9 +56,9 @@
                             </td>
                             <td style="white-space: normal; min-width: 220px;">
                                 <% if (r.canCancel) { %>
-                                    <form method="POST" action="/student/registrations/<%= r.id %>/cancel" onsubmit="return confirm('Da li ste sigurni da želite da otkažete prijavu?');" style="display: flex; flex-direction: column; gap: 6px; margin: 0;">
+                                    <form method="POST" action="/student/registrations/<%= r.id %>/cancel" data-confirm="Da li ste sigurni da želite da otkažete prijavu?" style="display: flex; flex-direction: column; gap: 6px; margin: 0;">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                        <input type="text" name="reason" placeholder="Razlog (opciono)" style="padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px;">
+                                        <input type="text" name="reason" aria-label="Razlog otkazivanja (opciono)" placeholder="Razlog (opciono)" style="padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px;">
                                         <button type="submit" class="btn-danger" style="padding: 6px 10px; font-size: 12px;">Otkaži prijavu</button>
                                     </form>
                                 <% } else if (r.canFeedback) { %>

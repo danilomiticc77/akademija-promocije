@@ -60,7 +60,7 @@
                                 </td>
                                 <td>
                                     <% if (s.total_registrations_count === 0) { %>
-                                        <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>/delete" onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj termin?');" style="margin:0;">
+                                        <form method="POST" action="/professor/activities/<%= activity.id %>/slots/<%= s.id %>/delete" data-confirm="Da li ste sigurni da želite da obrišete ovaj termin?" style="margin:0;">
                                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                             <button type="submit" class="btn-danger" style="padding:6px 10px; font-size:12px;">Obriši</button>
                                         </form>
@@ -130,7 +130,7 @@
                 </div>
                 <div class="filter-field">
                     <label for="inviteSlot">Termin *</label>
-                    <select id="inviteSlot" onchange="document.getElementById('inviteForm').action = '/professor/slots/' + this.value + '/register';">
+                    <select id="inviteSlot">
                         <% for (const s of slots) { %>
                             <option value="<%= s.id %>"><%= s.start_time %>–<%= s.end_time %> (slobodno: <%= s.available_spots %>)</option>
                         <% } %>
@@ -190,7 +190,7 @@
                             </td>
                             <td style="white-space: normal; min-width: 220px;">
                                 <% if (activity.status === 'planned' && p.registration_status === 'registered') { %>
-                                    <form method="POST" action="/professor/registrations/<%= p.registration_id %>/remove" onsubmit="return confirm('Da li ste sigurni da želite da uklonite studenta?');" style="display:flex; flex-direction:column; gap:6px; margin:0;">
+                                    <form method="POST" action="/professor/registrations/<%= p.registration_id %>/remove" data-confirm="Da li ste sigurni da želite da uklonite studenta?" style="display:flex; flex-direction:column; gap:6px; margin:0;">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <input type="hidden" name="activityId" value="<%= activity.id %>">
                                         <input type="text" name="reason" placeholder="Razlog uklanjanja *" required style="padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:12px;">
