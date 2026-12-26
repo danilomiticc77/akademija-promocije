@@ -97,7 +97,7 @@
                                 <a href="/admin/users/<%= u.id %>" class="action-link">Pregled</a>
                                 <a href="/admin/users/<%= u.id %>/edit" class="action-link">Izmeni</a>
                                 <a href="/admin/users/<%= u.id %>/status" class="action-link">
-                                    <%= u.status === 'blocked' ? 'Aktiviraj' : 'Blokiraj' %>
+                                    <%= u.status === 'active' ? 'Blokiraj' : 'Aktiviraj' %>
                                 </a>
                                 <a href="/admin/users/<%= u.id %>/delete" class="action-link action-danger">Obriši</a>
                             </td>

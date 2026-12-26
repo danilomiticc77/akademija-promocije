@@ -136,7 +136,7 @@ function createApp(options = {}) {
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
-    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService }));
+    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService, notificationService }));
     app.use('/student', createStudentRouter({ registrationFacade, feedbackService, userService }));
     app.use('/professor', createProfessorRouter({ activityService, registrationFacade, feedbackService, userService }));
     app.use('/messages', createMessagesRouter({ messageService }));

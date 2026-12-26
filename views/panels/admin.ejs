@@ -51,10 +51,17 @@
         <div class="stat-value"><%= stats.totalRegistrations %></div>
         <div class="stat-meta">Aktivnih prijava: <%= stats.activeRegistrations %></div>
     </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Nepročitana obaveštenja</div>
+        <div class="stat-value"><%= unreadCount %></div>
+        <div class="stat-meta"><a href="/notifications" class="action-link">Otvori obaveštenja</a></div>
+    </article>
 </section>
 
-<div style="margin-top: 20px;">
+<div class="form-actions" style="margin-top: 20px;">
     <a href="/admin/statistics" class="btn-primary btn-inline">Otvori statistiku i grafikone</a>
+    <a href="/messages" class="btn-secondary">Otvori poruke</a>
 </div>
 
 <%- include('../partials/footer') %>

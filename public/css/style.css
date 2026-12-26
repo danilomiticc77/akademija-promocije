@@ -687,6 +687,11 @@ body {
     .form-grid {
         grid-template-columns: 1fr;
     }
+
+    .filter-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 
 @media (max-width: 768px) {
@@ -731,11 +736,6 @@ body {
     position: relative;
     height: 280px;
     width: 100%;
-}
-
-.table-wrap {
-    width: 100%;
-    overflow-x: auto;
 }
 
 .alert-info {
@@ -809,10 +809,5 @@ textarea:focus-visible {
     .btn-logout,
     .nav-item {
         min-height: 44px;
-    }
-
-    .filters-bar {
-        flex-direction: column;
-        align-items: stretch;
     }
 }

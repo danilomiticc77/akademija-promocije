@@ -64,11 +64,11 @@
                     <tbody>
                         <% for (const r of registrations) { %>
                             <tr>
-                                <td><strong><%= r.activity_title %></strong></td>
+                                <td><a href="/admin/activities/<%= r.activity_id %>" class="action-link"><strong><%= r.activity_title %></strong></a></td>
                                 <td><%= r.activity_date %></td>
                                 <td><%= r.start_time %>–<%= r.end_time %></td>
                                 <td>
-                                    <span class="status-badge status-<%= r.status === 'registered' ? 'active' : 'inactive' %>">
+                                    <span class="status-badge status-<%= r.status === 'registered' ? 'active' : (r.status === 'removed' ? 'blocked' : 'inactive') %>">
                                         <%= regStatusLabels[r.status] || r.status %>
                                     </span>
                                 </td>
@@ -103,7 +103,7 @@
                     <tbody>
                         <% for (const a of activities) { %>
                             <tr>
-                                <td><strong><%= a.title %></strong></td>
+                                <td><a href="/admin/activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a></td>
                                 <td><%= a.activity_date %></td>
                                 <td><%= actStatusLabels[a.status] || a.status %></td>
                                 <td><%= a.registered_count %></td>

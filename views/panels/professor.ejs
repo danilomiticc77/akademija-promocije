@@ -13,13 +13,16 @@
     <article class="stat-card">
         <div class="stat-label">Moje aktivnosti</div>
         <div class="stat-value"><%= stats.myActivities %></div>
-        <div class="stat-meta">Katedra: <%= currentUser.department || 'Nije navedena' %></div>
+        <div class="stat-meta">
+            Katedra: <%= currentUser.department || 'Nije navedena' %> &middot;
+            <a href="/professor/my-activities" class="action-link">Otvori</a>
+        </div>
     </article>
 
     <article class="stat-card stat-card-success">
         <div class="stat-label">Ukupno prijavljenih</div>
         <div class="stat-value"><%= stats.totalRegisteredStudents %></div>
-        <div class="stat-meta">Aktivnih prijava na vašim aktivnostima</div>
+        <div class="stat-meta"><a href="/professor/activities" class="action-link">Pregled aktivnosti</a></div>
     </article>
 
     <article class="stat-card">

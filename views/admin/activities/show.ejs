@@ -158,7 +158,7 @@
                             </td>
                             <td><%= p.study_program || '—' %></td>
                             <td>
-                                <span class="status-badge status-<%= p.registration_status === 'registered' ? 'active' : 'inactive' %>">
+                                <span class="status-badge status-<%= p.registration_status === 'registered' ? 'active' : (p.registration_status === 'removed' ? 'blocked' : 'inactive') %>">
                                     <%= regStatusLabels[p.registration_status] || p.registration_status %>
                                 </span>
                             </td>
@@ -201,9 +201,9 @@
             <div><strong>Predviđeni trošak:</strong> <%= Number(activity.planned_cost).toLocaleString('sr-RS') %> RSD</div>
             <div><strong>Stvarni trošak:</strong> <%= Number(totalActualCost).toLocaleString('sr-RS') %> RSD</div>
             <div>
-                <strong>Razlika (plan − stvarno):</strong>
-                <span class="status-badge status-<%= costDifference >= 0 ? 'active' : 'blocked' %>">
-                    <%= Number(costDifference).toLocaleString('sr-RS') %> RSD
+                <strong>Razlika (stvarni &minus; predviđeni):</strong>
+                <span class="status-badge status-<%= costDifference <= 0 ? 'active' : 'blocked' %>">
+                    <%= Number(costDifference).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %> RSD
                 </span>
             </div>
         </div>
@@ -227,7 +227,7 @@
                             <td><%= exp.description %></td>
                             <td><strong><%= Number(exp.amount).toLocaleString('sr-RS') %> RSD</strong></td>
                             <td>
-                                <form method="POST" action="/admin/activities/<%= activity.id %>/expenses/<%= exp.id %>/delete" style="margin: 0;">
+                                <form method="POST" action="/admin/activities/<%= activity.id %>/expenses/<%= exp.id %>/delete" data-confirm="Da li ste sigurni da želite da obrišete ovu stavku troška?" style="margin: 0;">
                                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                     <button type="submit" class="action-link action-danger" style="border: 0; background: none; padding: 0; cursor: pointer;">Obriši</button>
                                 </form>

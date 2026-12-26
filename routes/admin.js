@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Kreira Express ruter za administratorski panel (/admin/*).
  * Sve rute automatski prolaze kroz noCache, requireLogin i requireRole('admin').
  */
-function createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService }) {
+function createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService, notificationService }) {
     const router = express.Router();
 
     // Zaštita na serveru za svaku rutu pod /admin/*
@@ -15,10 +15,12 @@ function createAdminRouter({ adminDashboardService, userService, locationService
     // Početna stranica admin panela sa zbirnim brojevima iz baze
     router.get('/', (req, res) => {
         const stats = adminDashboardService.getDashboardStats();
+        const unreadCount = notificationService ? notificationService.countUnreadForUser(req.currentUser.id) : 0;
         return res.render('panels/admin', {
             title: 'Administratorski panel',
             activePage: 'home',
-            stats
+            stats,
+            unreadCount
         });
     });
 
@@ -706,7 +708,7 @@ function createAdminRouter({ adminDashboardService, userService, locationService
         const slots = activityService.listSlotsForActivity(activity.id);
         const participants = activityService.listParticipantsWithFeedback(activity.id);
         const { items: expenses, totalActualCost } = activityService.listExpensesForActivity(activity.id);
-        const costDifference = Number(activity.planned_cost || 0) - totalActualCost;
+        const costDifference = totalActualCost - Number(activity.planned_cost || 0);
 
         return res.status(statusCode).render('admin/activities/show', {
             title: activity.title,

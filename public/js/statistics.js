@@ -13,7 +13,7 @@
         const box = document.getElementById('charts-status');
         if (!box) return;
         box.textContent = message;
-        box.className = isError ? 'alert alert-error' : 'alert alert-info';
+        box.className = isError ? 'alert-error' : 'alert-info';
         box.hidden = false;
     }
 

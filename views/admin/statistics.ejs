@@ -6,25 +6,25 @@
     <p class="welcome-text">Pregled aktivnosti, prijava, realizacije, popunjenosti i troškova po periodu.</p>
 </section>
 
-<section class="card" style="margin-bottom: 20px;">
-    <form method="GET" action="/admin/statistics" class="filters-bar" style="padding: 18px 20px;">
-        <div class="form-group" style="margin-bottom: 0;">
+<section class="panel-card filter-card">
+    <form method="GET" action="/admin/statistics" class="filter-form">
+        <div class="filter-field">
             <label for="from">Od datuma</label>
             <input type="date" id="from" name="from" value="<%= filter.from || '' %>">
         </div>
-        <div class="form-group" style="margin-bottom: 0;">
+        <div class="filter-field">
             <label for="to">Do datuma</label>
             <input type="date" id="to" name="to" value="<%= filter.to || '' %>">
         </div>
-        <div style="display: flex; gap: 8px; align-items: flex-end;">
+        <div class="filter-actions">
             <button type="submit" class="btn-primary btn-inline">Primeni</button>
-            <a href="/admin/statistics" class="btn-secondary btn-inline">Poništi</a>
+            <a href="/admin/statistics" class="btn-secondary">Poništi</a>
         </div>
     </form>
 </section>
 
 <% if (filterErrors && filterErrors.length > 0) { %>
-    <div class="alert alert-error" role="alert">
+    <div class="alert-error" role="alert">
         <% for (const err of filterErrors) { %>
             <div><%= err %></div>
         <% } %>
@@ -114,15 +114,15 @@
     </article>
 </section>
 
-<section class="card" style="margin-top: 24px;">
-    <div style="padding: 18px 20px 0 20px;">
-        <h2 style="margin: 0; font-size: 18px;">Pregled po aktivnostima</h2>
+<section class="panel-card table-card" style="margin-top: 24px;">
+    <div class="card-section-header">
+        <h2>Pregled po aktivnostima</h2>
     </div>
 
     <% if (!perActivity || perActivity.length === 0) { %>
-        <p style="padding: 20px;">Nema aktivnosti za izabrani period.</p>
+        <p>Nema aktivnosti za izabrani period.</p>
     <% } else { %>
-        <div class="table-wrap">
+        <div class="table-responsive">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -133,21 +133,21 @@
                         <th>Popunjenost</th>
                         <th>Predviđeni trošak</th>
                         <th>Stvarni trošak</th>
-                        <th>Razlika</th>
+                        <th>Razlika (stvarni &minus; predviđeni)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <% for (const a of perActivity) { %>
                         <tr>
-                            <td><%= a.title %></td>
+                            <td><a href="/admin/activities/<%= a.id %>" class="action-link"><strong><%= a.title %></strong></a></td>
                             <td><%= a.activityDate %></td>
                             <td>
                                 <% if (a.status === 'planned') { %>
-                                    <span class="badge">Planirana</span>
+                                    <span class="status-badge status-inactive">Planirana</span>
                                 <% } else if (a.status === 'completed') { %>
-                                    <span class="badge badge-success">Realizovana</span>
+                                    <span class="status-badge status-active">Realizovana</span>
                                 <% } else { %>
-                                    <span class="badge badge-danger">Otkazana</span>
+                                    <span class="status-badge status-blocked">Otkazana</span>
                                 <% } %>
                             </td>
                             <td><%= a.activeRegistrations %> / <%= a.capacity %></td>
@@ -163,7 +163,7 @@
     <% } %>
 </section>
 
-<section class="card" style="margin-top: 20px; padding: 18px 20px;">
+<section class="panel-card" style="margin-top: 20px;">
     <h3 style="margin: 0 0 8px 0; font-size: 15px;">Kako se računa</h3>
     <ul style="margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px;">
         <li><strong>Učesnici:</strong> aktivne prijave (<code>registered</code>) na realizovanim aktivnostima. Prikazuje se i broj različitih studenata.</li>
