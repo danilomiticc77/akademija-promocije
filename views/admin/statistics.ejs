@@ -1,0 +1,180 @@
+<%- include('../partials/header') %>
+<%- include('../partials/nav') %>
+
+<section class="page-header">
+    <h1><%= title %></h1>
+    <p class="welcome-text">Pregled aktivnosti, prijava, realizacije, popunjenosti i troškova po periodu.</p>
+</section>
+
+<section class="card" style="margin-bottom: 20px;">
+    <form method="GET" action="/admin/statistics" class="filters-bar" style="padding: 18px 20px;">
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="from">Od datuma</label>
+            <input type="date" id="from" name="from" value="<%= filter.from || '' %>">
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="to">Do datuma</label>
+            <input type="date" id="to" name="to" value="<%= filter.to || '' %>">
+        </div>
+        <div style="display: flex; gap: 8px; align-items: flex-end;">
+            <button type="submit" class="btn-primary btn-inline">Primeni</button>
+            <a href="/admin/statistics" class="btn-secondary btn-inline">Poništi</a>
+        </div>
+    </form>
+</section>
+
+<% if (filterErrors && filterErrors.length > 0) { %>
+    <div class="alert alert-error" role="alert">
+        <% for (const err of filterErrors) { %>
+            <div><%= err %></div>
+        <% } %>
+    </div>
+<% } %>
+
+<section class="stats-grid" aria-label="Ključni pokazatelji">
+    <article class="stat-card">
+        <div class="stat-label">Ukupno aktivnosti</div>
+        <div class="stat-value"><%= overview.totalActivities %></div>
+        <div class="stat-meta">
+            Planirane: <%= overview.plannedActivities %> &middot;
+            Realizovane: <%= overview.completedActivities %> &middot;
+            Otkazane: <%= overview.cancelledActivities %>
+        </div>
+    </article>
+
+    <article class="stat-card stat-card-success">
+        <div class="stat-label">Realizacija</div>
+        <div class="stat-value"><%= statsHelpers.formatPercent(overview.realizationPercent) %></div>
+        <div class="stat-meta">Realizovane / (realizovane + otkazane)</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Popunjenost termina</div>
+        <div class="stat-value"><%= statsHelpers.formatPercent(overview.occupancyPercent) %></div>
+        <div class="stat-meta"><%= overview.activeRegistrations %> / <%= overview.totalCapacity %> mesta</div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Prijave</div>
+        <div class="stat-value"><%= overview.activeRegistrations %></div>
+        <div class="stat-meta">
+            Otkazane: <%= overview.cancelledRegistrations %> &middot;
+            Uklonjene: <%= overview.removedRegistrations %>
+        </div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Učesnici (realizovane)</div>
+        <div class="stat-value"><%= overview.participants %></div>
+        <div class="stat-meta">Različitih studenata: <%= overview.uniqueStudents %></div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Predviđeni trošak</div>
+        <div class="stat-value" style="font-size: 20px;"><%= statsHelpers.formatCurrency(overview.plannedCost) %></div>
+        <div class="stat-meta">Stvarni (realizovane): <%= statsHelpers.formatCurrency(overview.actualCost) %></div>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-label">Razlika troškova</div>
+        <div class="stat-value" style="font-size: 20px;"><%= statsHelpers.formatCurrency(overview.costDiff) %></div>
+        <div class="stat-meta">Po učesniku: <%= statsHelpers.formatCurrency(overview.costPerParticipant) %></div>
+    </article>
+</section>
+
+<div id="charts-status" hidden style="margin-top: 20px;"></div>
+
+<section id="charts-grid" class="charts-grid" aria-label="Grafikoni">
+    <article class="chart-card">
+        <h3>Aktivnosti po mesecu i statusu</h3>
+        <div class="chart-canvas-wrap">
+            <canvas id="chart-activities-month"></canvas>
+        </div>
+    </article>
+
+    <article class="chart-card">
+        <h3>Prijave po mesecu aktivnosti</h3>
+        <div class="chart-canvas-wrap">
+            <canvas id="chart-registrations-month"></canvas>
+        </div>
+    </article>
+
+    <article class="chart-card">
+        <h3>Popunjenost po aktivnosti (%)</h3>
+        <div class="chart-canvas-wrap">
+            <canvas id="chart-occupancy"></canvas>
+        </div>
+    </article>
+
+    <article class="chart-card">
+        <h3>Predviđeni naspram stvarnog troška (RSD)</h3>
+        <div class="chart-canvas-wrap">
+            <canvas id="chart-costs"></canvas>
+        </div>
+    </article>
+</section>
+
+<section class="card" style="margin-top: 24px;">
+    <div style="padding: 18px 20px 0 20px;">
+        <h2 style="margin: 0; font-size: 18px;">Pregled po aktivnostima</h2>
+    </div>
+
+    <% if (!perActivity || perActivity.length === 0) { %>
+        <p style="padding: 20px;">Nema aktivnosti za izabrani period.</p>
+    <% } else { %>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Naziv aktivnosti</th>
+                        <th>Datum</th>
+                        <th>Status</th>
+                        <th>Aktivne prijave / Kapacitet</th>
+                        <th>Popunjenost</th>
+                        <th>Predviđeni trošak</th>
+                        <th>Stvarni trošak</th>
+                        <th>Razlika</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% for (const a of perActivity) { %>
+                        <tr>
+                            <td><%= a.title %></td>
+                            <td><%= a.activityDate %></td>
+                            <td>
+                                <% if (a.status === 'planned') { %>
+                                    <span class="badge">Planirana</span>
+                                <% } else if (a.status === 'completed') { %>
+                                    <span class="badge badge-success">Realizovana</span>
+                                <% } else { %>
+                                    <span class="badge badge-danger">Otkazana</span>
+                                <% } %>
+                            </td>
+                            <td><%= a.activeRegistrations %> / <%= a.capacity %></td>
+                            <td><%= statsHelpers.formatPercent(a.occupancyPercent) %></td>
+                            <td><%= statsHelpers.formatCurrency(a.plannedCost) %></td>
+                            <td><%= statsHelpers.formatCurrency(a.actualCost) %></td>
+                            <td><%= statsHelpers.formatCurrency(a.costDiff) %></td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    <% } %>
+</section>
+
+<section class="card" style="margin-top: 20px; padding: 18px 20px;">
+    <h3 style="margin: 0 0 8px 0; font-size: 15px;">Kako se računa</h3>
+    <ul style="margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px;">
+        <li><strong>Učesnici:</strong> aktivne prijave (<code>registered</code>) na realizovanim aktivnostima. Prikazuje se i broj različitih studenata.</li>
+        <li><strong>Popunjenost (%):</strong> aktivne prijave / zbir kapaciteta termina &times; 100 (<code>n/a</code> ako nema termina).</li>
+        <li><strong>Realizacija (%):</strong> realizovane / (realizovane + otkazane) &times; 100 (<code>n/a</code> bez podataka).</li>
+        <li><strong>Troškovi (RSD):</strong> stvarni trošak je zbir stavki iz <code>expenses</code> samo za realizovane aktivnosti; razlika = stvarni &minus; predviđeni.</li>
+        <li><strong>Period:</strong> filtrira se po datumu aktivnosti sa uključenim granicama.</li>
+    </ul>
+</section>
+
+<script src="/vendor/chart.umd.min.js" defer></script>
+<script src="/js/statistics.js" defer></script>
+
+<%- include('../partials/footer') %>

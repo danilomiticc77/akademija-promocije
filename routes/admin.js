@@ -6,7 +6,7 @@ const { cleanText, isPositiveInt } = require('../utils/validation');
  * Kreira Express ruter za administratorski panel (/admin/*).
  * Sve rute automatski prolaze kroz noCache, requireLogin i requireRole('admin').
  */
-function createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService }) {
+function createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService }) {
     const router = express.Router();
 
     // Zaštita na serveru za svaku rutu pod /admin/*
@@ -946,6 +946,51 @@ function createAdminRouter({ adminDashboardService, userService, locationService
             ? `/admin/activities/${Number(req.body.activityId)}`
             : '/admin/completed';
         return res.redirect(backTo);
+    });
+
+    // Statistika: stranica sa filterom perioda, karticama, grafikonima i tabelom po aktivnostima
+    router.get('/statistics', (req, res) => {
+        const validation = statsService.validateFilter(req.query);
+        const filter = validation.filter;
+
+        const overview = statsService.getOverview(filter);
+        const perActivity = statsService.getPerActivity(filter);
+
+        return res.render('admin/statistics', {
+            title: 'Statistika i izveštaji',
+            activePage: 'statistics',
+            filter,
+            filterErrors: validation.errors,
+            overview,
+            perActivity,
+            statsHelpers: {
+                round2: require('../services/statsService').round2,
+                formatPercent: require('../services/statsService').formatPercent,
+                formatCurrency: require('../services/statsService').formatCurrency
+            }
+        });
+    });
+
+    // JSON ruta za učitavanje podataka u Chart.js (Cache-Control: no-store)
+    router.get('/statistics/data', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        const validation = statsService.validateFilter(req.query);
+        if (!validation.valid) {
+            return res.status(400).json({
+                ok: false,
+                errors: validation.errors
+            });
+        }
+
+        const filter = validation.filter;
+        return res.json({
+            ok: true,
+            filter,
+            overview: statsService.getOverview(filter),
+            activitiesByMonth: statsService.getActivitiesByMonth(filter),
+            registrationsByMonth: statsService.getRegistrationsByMonth(filter),
+            perActivity: statsService.getPerActivity(filter)
+        });
     });
 
     return router;

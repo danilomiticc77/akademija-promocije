@@ -10,6 +10,7 @@ const UserService = require('./services/userService');
 const LocationService = require('./services/locationService');
 const ActivityService = require('./services/activityService');
 const AdminDashboardService = require('./services/adminDashboardService');
+const StatsService = require('./services/statsService');
 const RegistrationService = require('./services/registrationService');
 const RegistrationFacade = require('./patterns/facade/RegistrationFacade');
 const NotificationService = require('./services/notificationService');
@@ -105,6 +106,7 @@ function createApp(options = {}) {
     const locationService = new LocationService(db);
     const activityService = new ActivityService(db, eventBus);
     const adminDashboardService = new AdminDashboardService(db);
+    const statsService = new StatsService(db);
     const registrationService = new RegistrationService(db, eventBus);
     const registrationFacade = new RegistrationFacade(registrationService);
     const notificationService = new NotificationService(db);
@@ -118,7 +120,7 @@ function createApp(options = {}) {
     app.use(createLoadUser(authService, options.sessionCookieName || 'akademija.sid'));
 
     app.use('/', createAuthRouter(authService, options));
-    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService }));
+    app.use('/admin', createAdminRouter({ adminDashboardService, userService, locationService, activityService, feedbackService, statsService }));
     app.use('/student', createStudentRouter({ registrationFacade, feedbackService, userService }));
     app.use('/professor', createProfessorRouter({ activityService, registrationFacade, feedbackService, userService }));
     app.use('/messages', createMessagesRouter({ messageService }));
