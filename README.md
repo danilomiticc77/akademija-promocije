@@ -1,60 +1,102 @@
 # Veb aplikacija za organizaciju promotivnih aktivnosti Akademije
 
 Fakultetski projekat iz predmeta **Serverske tehnologije** i **Programski alati za razvoj softvera**.
+Aplikacija služi za planiranje, zakazivanje, prijavu, evidentiranje i praćenje promotivnih aktivnosti Akademije (posete školama, sajmovi, dani otvorenih vrata, hakatoni) kroz tri uloge: **Administrator**, **Profesor** i **Student**.
 
 ## Tehnologije
 
-- **Backend:** Node.js, Express
+- **Backend:** Node.js, Express 5
 - **Baza podataka:** SQLite (`better-sqlite3`, fajl `db/akademija.db`)
-- **Sesije:** `express-session` + `better-sqlite3-session-store` (fajl `db/sessions.db`)
-- **Šabloni:** EJS (`views/`), statički resursi (`public/`)
-- **Bezbednost:** `bcrypt`, CSRF tokeni u sesiji, `express-rate-limit`, `dotenv`
-- **Testovi:** ugrađeni `node --test` i `supertest`
+- **Sesije:** `express-session` + `better-sqlite3-session-store` (zaseban fajl `db/sessions.db`)
+- **Frontend:** HTML, CSS, JavaScript, EJS šabloni (`views/`), lokalno serviran **Chart.js** (`public/vendor/chart.umd.min.js`, bez CDN-a)
+- **Bezbednost:** `bcrypt`, `helmet` (CSP), CSRF tokeni, `express-rate-limit`, `dotenv`
+- **Testovi:** ugrađeni `node --test` + `supertest` (**118 testova / 14 test paketa**)
 
-## Podešavanje i pokretanje
+## Struktura projekta
 
-1. **Instalacija paketa:**
+```text
+akademija-promocije/
+├── app.js                  # Konfiguracija Express aplikacije, middleware i ruta
+├── server.js               # Pokretanje HTTP servera
+├── db/
+│   ├── schema.sql          # Šema SQLite baze (9+1 tabela, strani ključevi)
+│   ├── database.js         # Konekcija i migracije
+│   ├── setup.js            # Idempotentna inicijalizacija baze (npm run setup)
+│   ├── seed.js             # Testni podaci (npm run seed)
+│   ├── dump.js             # Izvoz baze u db/dump.sql (npm run dump)
+│   └── inspect.sql         # Primeri upita za pregled u DB Browser for SQLite
+├── middleware/             # auth.js, csrf.js, flash.js
+├── patterns/
+│   ├── factory/            # Factory Method (7 tipova obaveštenja)
+│   ├── observer/           # Observer (EventEmitter, NotificationObserver, EventLogObserver)
+│   └── facade/             # Facade (RegistrationFacade)
+├── services/               # Poslovna logika i parametrizovani SQL upiti
+├── routes/                 # Express ruteri (auth, panels, admin, professor, student, messages)
+├── views/                  # EJS šabloni i zajednički partials/
+├── public/                 # css/, js/, vendor/ (lokalni Chart.js)
+├── tests/                  # 14 paketa automatskih testova (118 testova)
+└── docs/                   # Materijal za izveštaj, kontrolni SQL, PDF-ovi, pitanja za odbranu
+```
+
+## Instalacija i pokretanje korak po korak
+
+1. **Preuzimanje repozitorijuma:**
+   ```bash
+   git clone https://github.com/danilomiticc77/akademija-promocije.git
+   cd akademija-promocije
+   ```
+
+2. **Instalacija zavisnosti:**
    ```bash
    npm install
    ```
 
-2. **Podešavanje okruženja (`.env`):**
-   ```bash
-   # Windows PowerShell
+3. **Podešavanje okruženja (`.env`):**
+   ```powershell
    Copy-Item .env.example .env
    ```
-   U `.env` upiši dug nasumičan string za `SESSION_SECRET`. *(Fajl `.env` je u `.gitignore`.)*
+   *(Na Linux/macOS: `cp .env.example .env`)*
+   U `.env` upišite dug nasumičan string za `SESSION_SECRET`. *(Fajl `.env` je u `.gitignore`.)*
 
-3. **Punjenje baze testnim podacima:**
+4. **Kreiranje i punjenje baze testnim podacima:**
    ```bash
-   npm run seed
+   npm run setup
    ```
-   *(Briše stare podatke i ubacuje 37 izmišljenih korisnika, 6 lokacija, 10 aktivnosti, 13 termina i 70 prijava.)*
+   *(Može se pokrenuti više puta bez greške. Za reset na početne testne podatke koristite `npm run seed`.)*
 
-4. **Pokretanje aplikacije:**
+5. **Pokretanje aplikacije:**
    ```bash
-   # Standardno pokretanje
-   npm start
-
-   # Razvojno pokretanje (automatski restartuje server pri izmeni .js fajlova)
-   npm run dev
+   npm start        # standardno pokretanje
+   npm run dev      # razvojno pokretanje sa automatskim restartom
    ```
-   Aplikacija je dostupna na adresi: `http://localhost:3000`
+   Aplikacija je dostupna na: **`http://localhost:3000`**
 
-5. **Pokretanje automatskih testova:**
-   ```bash
-   npm test
-   ```
-   *(Trenutno 70 testova u 7 paketa: `user`, `auth`, `admin`, `activities`, `registration`, `student`, `professor`.)*
+## Komande
+
+| Komanda | Opis |
+|---|---|
+| `npm start` | Pokreće produkcioni/standardni server (`node server.js`) |
+| `npm run dev` | Pokreće server u watch režimu (`node --watch server.js`) |
+| `npm run setup` | Pravi bazu iz šeme i puni testnim podacima samo ako je prazna |
+| `npm run seed` | Briše stare podatke i vraća početne testne podatke |
+| `npm run dump` | Pravi rezervnu kopiju šeme i testnih podataka u `db/dump.sql` |
+| `npm test` | Pokreće svih 118 automatskih testova |
 
 ## Testni nalozi (izmišljeni podaci)
 
-| Uloga | Korisničko ime | Email | Lozinka | Napomena |
-| :--- | :--- | :--- | :--- | :--- |
-| Administrator | `admin1` (takođe `admin2`) | `admin1@akademija.test` | `admin123` | Aktivan nalog |
-| Profesor | `prof1` (do `prof5`) | `prof1@akademija.test` | `prof123` | Aktivni nalozi |
-| Student | `student1` (do `student28`) | `student1@akademija.test` | `student123` | Aktivni nalozi |
-| Student (neaktivan) | `student29` | `student29@akademija.test` | `student123` | Odbija prijavu (`inactive`) |
-| Student (blokiran) | `student30` | `student30@akademija.test` | `student123` | Odbija prijavu (`blocked`) |
+| Uloga | Korisničko ime | Email | Lozinka | Status |
+|---|---|---|---|---|
+| Administrator | `admin1` (i `admin2`) | `admin1@akademija.test` | `admin123` | Aktivan |
+| Profesor | `prof1` (do `prof5`) | `prof1@akademija.test` | `prof123` | Aktivan |
+| Student | `student1` (do `student28`) | `student1@akademija.test` | `student123` | Aktivan |
+| Student | `student29` | `student29@akademija.test` | `student123` | `inactive` (odbija prijavu) |
+| Student | `student30` | `student30@akademija.test` | `student123` | `blocked` (odbija prijavu) |
 
-> **Napomena za reset lozinke:** Pošto aplikacija radi lokalno bez SMTP servera, link za reset zaboravljene lozinke (`/reset-password/:token`) ispisuje se u konzolu servera i upisuje u tabelu `notifications`.
+> **Napomena za reset lozinke:** Pošto aplikacija radi lokalno bez SMTP servera, link za reset (`/reset-password/:token`) ispisuje se u konzolu servera i upisuje u tabelu `notifications`.
+
+## Arhitektura i obrasci projektovanja
+
+Aplikacija koristi slojevitu OOP arhitekturu (`routes` → `patterns` → `services` → `SQLite`), uz tri primenjena obrasca projektovanja (detalji i dijagrami u `docs/obrasci-material.pdf`):
+- **Factory Method** (`patterns/factory/`): kreiranje 7 tipova obaveštenja sa različitim tekstom po primaocu.
+- **Observer** (`patterns/observer/`): `AppEventBus` objavljuje 5 događaja tek posle uspešne transakcije (`commit`), a reaguju `NotificationObserver` i `EventLogObserver`.
+- **Facade** (`patterns/facade/`): `RegistrationFacade` pruža jedinstven ulaz za prijavu, otkazivanje i uklanjanje studenata.

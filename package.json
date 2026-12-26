@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "setup": "node db/setup.js",
     "seed": "node db/seed.js",
+    "dump": "node db/dump.js",
     "test": "node --test"
   },
   "dependencies": {

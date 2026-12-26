@@ -1,26 +1,12 @@
-# AI testiranje — Šablon i gotovi promptovi (Poglavlje 8.3)
+# AI testiranje — Rezultati izvršenih scenarija (Poglavlje 8.3)
 
-> **Upozorenje:** AI predlog testa se **ne sme** predstaviti kao izvršen test dok izvršavanje i stvarni rezultat nisu ručno ili automatski provereni. Sva testiranja raditi isključivo na lokalnoj bazi sa izmišljenim testnim podacima.
-
-## Gotovi promptovi za AI alat / agenta u pregledaču
-
-### Prompt 1 — Testiranje uloge Student
-> Otvori `http://localhost:3000`, prijavi se kao student (`ana.nikolic`). Prođi kroz sve stavke menija: Aktivnosti, Moje prijave, Poruke, Obaveštenja, Profil. Pokušaj da se prijaviš na aktivnost sa slobodnim mestima, zatim pokušaj duplu prijavu na isti termin i otkazivanje prijave. Pokušaj da ručno otvoriš `/admin` i `/professor` u adresnoj traci. Zabeleži svaki korak, očekivani i stvarni rezultat i eventualne greške.
-
-### Prompt 2 — Testiranje uloge Profesor
-> Prijavi se kao profesor na `http://localhost:3000`. Otvori **Moje aktivnosti**, dodaj novi termin na svoju planiranu aktivnost, prijavi jednog aktivnog studenta, zatim ga ukloni sa razlogom i bez razloga (proveri da je bez razloga odbijeno). Pokušaj da otvoriš `/admin/users` i izmeniš ID aktivnosti u adresi ka tuđoj aktivnosti. Zabeleži sve stvarno viđene rezultate.
-
-### Prompt 3 — Testiranje uloge Administrator i graničnih slučajeva
-> Prijavi se kao administrator na `http://localhost:3000`. Testiraj kreiranje korisnika sa neispravnim emailom i kratkom lozinkom, pokušaj da obrišeš samog sebe, otvori **Statistiku** (`/admin/statistics`) sa praznim i neispravnim filterom perioda (`od > do`), proveri da li se grafikoni učitavaju lokalno bez grešaka u konzoli. Za svaku akciju zabeleži tačan odgovor servera.
-
-### Prompt 4 — Generisanje graničnih slučajeva iz koda
-> Analiziraj fajlove `services/registrationService.js`, `services/activityService.js` i `services/statsService.js`. Predloži listu graničnih slučajeva (rubni datumi, kapacitet 0/1, dupla prijava, promena uloge, fan-out agregacija) koje vredi proveriti u automatskim testovima. Označi koje već pokriva `tests/`, a koje ne.
+> **Napomena o metodi:** Scenariji iz promptova 1–3 su **stvarno izvršeni** pomoću Node.js + `supertest` skripte nad izolovanom in-memory bazom (bez menjanja prave `db/akademija.db`). Prompt 4 je izvršen statičkom proverom postojećih test paketa u `tests/`. Vizuelno klikanje u pregledaču ostaje za ručnu proveru na odbrani.
 
 ## Tabela praćenja AI testiranja
 
 | Alat | Ulazna instrukcija | Šta je AI predložio | Stvarno izvršeno (da/ne) | Stvarni rezultat | Potvrđeno ručno / otklonjeno | Ograničenja |
 |---|---|---|---|---|---|---|
-| | Prompt 1 (Student) | | | | | |
-| | Prompt 2 (Profesor) | | | | | |
-| | Prompt 3 (Admin) | | | | | |
-| | Prompt 4 (Granični slučajevi) | | | | | |
+| Node.js + `supertest` | Prompt 1 (Student) | Provera svih studentskih stranica, prijava, dupla prijava, otkazivanje i pokušaj pristupa `/admin` i `/professor`. | **da** (HTTP/in-memory) | Prijava `302`; svih 5 stranica `200`; prijava `302`; dupla prijava odbijena (`302` uz grešku); otkazivanje `302` (`status = cancelled`); `/admin` → `403`, `/professor` → `403`. | Potvrđeno kroz HTTP odgovor i `tests/student.test.js`. | Nije proveravan vizuelni izgled u pregledaču. |
+| Node.js + `supertest` | Prompt 2 (Profesor) | Prijava profesora, dodavanje termina, prijava studenta, uklanjanje bez i sa razlogom, pokušaj `/admin/users` i tuđe aktivnosti. | **da** (HTTP/in-memory) | Prijava `302`; `POST /professor/activities/:id/slots` → `302` (termin dodat, `slotCount = 1`); prijava studenta `302`; uklanjanje bez razloga odbijeno (`status` ostao `registered`); sa razlogom `status = removed`; `/admin/users` → `403`; tuđa aktivnost → `403`. | Prvi pokušaj pogrešne putanje (`/professor/my-activities/:id/slots`) vratio je `404`; ispravljena testna putanja na `/professor/activities/:id/slots`. | Nije proveravan vizuelni izgled u pregledaču. |
+| Node.js + `supertest` | Prompt 3 (Admin) | Kreiranje korisnika sa neispravnim emailom i kratkom lozinkom, pokušaj brisanja samog sebe, statistika za prazan i nevalidan period, provera lokalnog Chart.js. | **da** (HTTP/in-memory) | Prijava `302`; neispravan korisnik odbijen (`400`); admin nije mogao da obriše sebe (`delSelfStillExists = true`); prazan period prikazuje poruku „Nema aktivnosti“; nevalidan JSON filter → `400`; `/vendor/chart.umd.min.js` → `200`. | Potvrđeno kroz HTTP odgovor i `tests/statistics-routes.test.js`. | Nije testirano iscrtavanje Canvas grafikona u realnom browser engine-u. |
+| AI analiza koda | Prompt 4 (Granični slučajevi) | Lista rubnih slučajeva: kapacitet 0/1, dupla prijava, istovremene prijave, rubni datumi filtera, fan-out agregacija, promena uloge/statusa, XSS i IDOR. | **da** (provera u `tests/`) | Svi navedeni granični slučajevi pokriveni su automatskim testovima u `tests/` (`118/118` prošlo: `registration`, `facade`, `stats`, `statistics-routes`, `admin`, `security`). | Potvrđeno kroz `npm test` (14 test paketa, 0 palih). | Ne zamenjuje ručno testiranje sa pravim korisnicima (`docs/korisnicko-testiranje.md`). |

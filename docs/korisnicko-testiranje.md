@@ -14,9 +14,9 @@ npm run seed
 
 | Uloga | Korisničko ime | Lozinka | Napomena |
 |---|---|---|---|
-| Administrator | `admin` | *(upisati iz README.md)* | Puni pristup panelu `/admin` |
-| Profesor | `marko.petrovic` | *(upisati iz README.md)* | Pristup panelu `/professor` |
-| Student | `ana.nikolic` | *(upisati iz README.md)* | Pristup panelu `/student` |
+| Administrator | `admin1` | `admin123` | Puni pristup panelu `/admin` |
+| Profesor | `prof1` | `prof123` | Pristup panelu `/professor` |
+| Student | `student1` | `student123` | Pristup panelu `/student` |
 
 ## Zadaci po ulozi
 
