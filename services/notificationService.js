@@ -9,6 +9,33 @@ class NotificationService {
     }
 
     /**
+     * Jedino mesto u aplikaciji koje upisuje obaveštenje u tabelu notifications.
+     */
+    create(userId, type, message) {
+        const cleanUserId = Number(userId);
+        const cleanType = String(type || '').trim();
+        const cleanMessage = String(message || '').trim();
+
+        if (!Number.isInteger(cleanUserId) || cleanUserId <= 0) {
+            throw new Error('ID primaoca obaveštenja nije ispravan.');
+        }
+        if (!cleanType || !cleanMessage) {
+            throw new Error('Tip i tekst obaveštenja su obavezni.');
+        }
+
+        const res = this.db.prepare(`
+            INSERT INTO notifications (user_id, type, message, is_read)
+            VALUES (?, ?, ?, 0)
+        `).run(cleanUserId, cleanType, cleanMessage);
+
+        return this.db.prepare(`
+            SELECT id, user_id, type, message, is_read, created_at
+            FROM notifications
+            WHERE id = ?
+        `).get(res.lastInsertRowid);
+    }
+
+    /**
      * Vraća sva obaveštenja koja pripadaju isključivo zadatom korisniku.
      */
     listForUser(userId) {

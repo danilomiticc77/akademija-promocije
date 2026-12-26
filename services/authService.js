@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { getDatabase } = require('../db/database');
 const UserService = require('./userService');
+const NotificationService = require('./notificationService');
+const { PasswordResetNotificationCreator } = require('../patterns/factory');
 
 const SALT_ROUNDS = 10;
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // Rok važenja tokena za reset: 30 minuta
@@ -16,6 +18,8 @@ class AuthService {
     constructor(db = getDatabase()) {
         this.db = db;
         this.userService = new UserService(db);
+        this.notificationService = new NotificationService(db);
+        this.passwordResetCreator = new PasswordResetNotificationCreator(this.notificationService);
     }
 
     /**
@@ -188,12 +192,9 @@ class AuthService {
                     VALUES (?, ?, ?)
                 `).run(user.id, tokenHash, expiresAt);
 
-                // NAPOMENA: Slanje mejla je simulirano upisom u notifications i u konzolu servera.
-                // U produkcionoj aplikaciji bi se na ovom mestu koristio SMTP servis (npr. Nodemailer).
-                this.db.prepare(`
-                    INSERT INTO notifications (user_id, type, message, is_read)
-                    VALUES (?, 'password_reset', ?, 0)
-                `).run(user.id, `Uputstvo za reset lozinke: ${resetLink}`);
+                // NAPOMENA: Slanje mejla je simulirano preko Factory Method kreatora (bez Observer-a)
+                // i upisa linka u konzolu servera. U produkciji bi se ovde koristio SMTP servis.
+                this.passwordResetCreator.notify(user.id, { resetLink });
             });
 
             saveReset();
