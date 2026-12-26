@@ -50,6 +50,7 @@ akademija-promocije/
    ```bash
    npm install
    ```
+   > **Napomena za Windows i novije verzije Node.js-a:** `better-sqlite3` i `bcrypt` su nativni moduli. Na čistom testu preuzimanja sa **Node.js v26.15.0** bez instaliranih *Visual Studio C++ Build Tools*, `node-gyp rebuild` za `better-sqlite3` nije uspeo. Za prenos na drugi računar preporučuje se **Node.js 20 ili 22 LTS** (ili instalacija C++ Build Tools), i obavezno probajte pokretanje dan pre odbrane.
 
 3. **Podešavanje okruženja (`.env`):**
    ```powershell
